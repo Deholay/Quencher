@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace p3 = rt_audio::project3;
 
@@ -327,6 +328,89 @@ void test_failed_worker_keeps_aligned_fallback() {
     CHECK(h.engine->statistics().input_dropped > 0);
 }
 
+// Doubles every block; counts calls so the host can run in lockstep with the worker.
+class GainProcessor final : public p3::AudioProcessor {
+public:
+    void on_audio(const p3::AudioBlock& block, p3::OutputSink& output) override {
+        auto copy = block;
+        amplify(copy, 2.0F);
+        (void)output.try_submit_output(copy);
+        calls.fetch_add(1, std::memory_order_release);
+    }
+    std::atomic<std::uint64_t> calls{0};
+};
+
+std::atomic<int> failing_apply_calls{0};
+std::atomic<bool> failing_apply_off_main{false};
+std::thread::id main_thread_id;
+
+p3::RealtimeLevel failing_apply(const p3::RealtimeRequest&) noexcept {
+    failing_apply_calls.fetch_add(1);
+    failing_apply_off_main.store(std::this_thread::get_id() != main_thread_id);
+    return p3::RealtimeLevel::none;
+}
+
+struct WorkerRun {
+    std::vector<float> output;
+    p3::Statistics stats{};
+    p3::RealtimeLevel level = p3::RealtimeLevel::none;
+    bool settled = false;
+};
+
+// mode 0: no request; 1: request whose apply fails; 2: request with the real apply.
+WorkerRun run_worker(int mode) {
+    Host h(config(32, 128));
+    GainProcessor processor;
+    p3::ProcessingWorker worker(*h.engine, processor);
+    if (mode == 1) worker.set_realtime({32 / 48000.0, nullptr}, &failing_apply);
+    if (mode == 2) worker.set_realtime({32 / 48000.0, nullptr});
+    worker.start();
+    expect_throw<std::logic_error>([&] { worker.set_realtime({1e-3, nullptr}); });
+    CHECK(wait_until([&] { return worker.realtime_settled(); }));
+    WorkerRun run;
+    for (std::uint64_t n = 1; n <= 400; ++n) {
+        h.tick(32);
+        run.output.insert(run.output.end(), h.output.begin(), h.output.begin() + 32);
+        CHECK(wait_until([&] { return processor.calls.load(std::memory_order_acquire) >= n; }));
+    }
+    worker.stop();
+    worker.rethrow_if_failed();
+    CHECK(!worker.failed());
+    run.stats = h.engine->statistics();
+    run.level = worker.realtime_level();
+    run.settled = worker.realtime_settled();
+    return run;
+}
+
+void test_realtime_failure_keeps_worker_behaviour() {
+    main_thread_id = std::this_thread::get_id();
+    const auto plain = run_worker(0), failed = run_worker(1), real = run_worker(2);
+    CHECK(plain.level == p3::RealtimeLevel::none && plain.settled);
+    CHECK(failed.level == p3::RealtimeLevel::none && failed.settled);
+    CHECK(failing_apply_calls.load() == 1 && failing_apply_off_main.load()); // applied on the worker thread
+    for (const auto* run : {&failed, &real}) {
+        CHECK(run->output == plain.output);
+        CHECK(run->stats.processed_frames == plain.stats.processed_frames);
+        CHECK(run->stats.fallback_frames == plain.stats.fallback_frames);
+        CHECK(run->stats.input_dropped == 0 && run->stats.output_late == plain.stats.output_late);
+    }
+    CHECK(plain.stats.processed_frames > 0);
+    std::cout << "  (real apply_realtime here: " << p3::to_string(real.level) << ")\n";
+}
+
+void test_realtime_request_rules() {
+    CHECK(!p3::RealtimeRequest{}.enabled());
+    CHECK(!p3::RealtimeRequest(0.0, nullptr).enabled());
+    CHECK(!p3::RealtimeRequest(-1.0, nullptr).enabled());
+    const p3::RealtimeRequest a(0.002, nullptr);
+    auto b = a;
+    b = a;
+    CHECK(b.enabled() && b.period_s() == 0.002 && b.workgroup() == nullptr);
+    CHECK(p3::apply_realtime(p3::RealtimeRequest{}) == p3::RealtimeLevel::none); // disabled: no-op
+    p3::leave_realtime(); // safe without a join
+    CHECK(std::string(p3::to_string(p3::RealtimeLevel::none)) == "none");
+}
+
 void test_queue_rollover_and_failed_pop() {
     p3::detail::SpscRing<std::uint64_t, 4> queue(std::numeric_limits<std::uint64_t>::max() - 1);
     std::uint64_t value = 42;
@@ -354,6 +438,8 @@ int main() {
         {"threaded worker data integrity and lifecycle", test_threaded_worker_integrity_and_lifecycle},
         {"worker failure preserves aligned dry playback", test_failed_worker_keeps_aligned_fallback},
         {"SPSC cursor rollover and failed pop", test_queue_rollover_and_failed_pop},
+        {"worker real-time failure leaves output and stats unchanged", test_realtime_failure_keeps_worker_behaviour},
+        {"real-time request rules", test_realtime_request_rules},
     };
     try {
         for (const auto& t : tests) { t.run(); std::cout << "PASS " << t.name << '\n'; }

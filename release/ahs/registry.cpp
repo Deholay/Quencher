@@ -39,6 +39,11 @@ public:
     void start() override { worker_.start(); }
     void stop() noexcept override { worker_.stop(); }
     void rethrow_if_failed() const override { worker_.rethrow_if_failed(); }
+    void set_worker_realtime(RealtimeRequest request, RealtimeApply apply) override {
+        worker_.set_realtime(std::move(request), apply);
+    }
+    RealtimeLevel worker_realtime_level() const noexcept override { return worker_.realtime_level(); }
+    bool worker_realtime_settled() const noexcept override { return worker_.realtime_settled(); }
 
 private:
     std::unique_ptr<RealtimeProcessor> processor_;

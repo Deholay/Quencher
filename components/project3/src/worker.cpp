@@ -10,6 +10,20 @@ ProcessingWorker::ProcessingWorker(Engine& engine, AudioProcessor& processor) no
 
 ProcessingWorker::~ProcessingWorker() { stop(); }
 
+void ProcessingWorker::set_realtime(RealtimeRequest request, RealtimeApply apply) {
+    if (started_) throw std::logic_error("set_realtime must precede start()");
+    realtime_ = std::move(request);
+    realtime_apply_ = apply ? apply : &apply_realtime;
+}
+
+RealtimeLevel ProcessingWorker::realtime_level() const noexcept {
+    return realtime_level_.load(std::memory_order_acquire);
+}
+
+bool ProcessingWorker::realtime_settled() const noexcept {
+    return realtime_settled_.load(std::memory_order_acquire);
+}
+
 void ProcessingWorker::start() {
     if (started_) throw std::logic_error("ProcessingWorker is single-use");
     processor_.prepare(engine_.config());
@@ -36,6 +50,8 @@ void ProcessingWorker::rethrow_if_failed() const {
 }
 
 void ProcessingWorker::run() noexcept {
+    if (realtime_.enabled()) realtime_level_.store(realtime_apply_(realtime_), std::memory_order_release);
+    realtime_settled_.store(true, std::memory_order_release);
     try {
         AudioBlock block{};
         while (running_.load(std::memory_order_relaxed)) {
@@ -47,6 +63,7 @@ void ProcessingWorker::run() noexcept {
         failed_.store(true, std::memory_order_release);
         running_.store(false, std::memory_order_relaxed);
     }
+    leave_realtime();
 }
 
 } // namespace rt_audio::project3

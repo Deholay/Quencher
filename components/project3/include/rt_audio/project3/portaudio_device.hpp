@@ -57,6 +57,9 @@ public:
     // destruction; does not query the device or call PortAudio.
     [[nodiscard]] bool aborted() const noexcept;
     [[nodiscard]] const DeviceStreamInfo& info() const noexcept;
+    // macOS: the input device's IO-thread os_workgroup_t (for RealtimeRequest), owned
+    // by this object. Null on other platforms or when the device has none.
+    [[nodiscard]] void* io_workgroup() const noexcept;
     // Initializes PortAudio temporarily, copies values, then terminates it.
     // Returns no borrowed PortAudio pointers and does not start any stream.
     [[nodiscard]] static std::vector<DeviceInfo> list_devices();

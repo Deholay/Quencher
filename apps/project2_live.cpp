@@ -30,6 +30,7 @@ struct Options {
     float gain = 0.1F;
     double latency_ms = 0.0; // 0 = device default low latency
     double stats_interval_ms = 0.0; // 0 = statistics only at exit
+    bool realtime_worker = true; // --worker-priority realtime|normal
     bool list_devices = false;
     bool help = false;
 };
@@ -54,6 +55,9 @@ void print_usage() {
         << "                         (default: device low latency; result is printed)\n"
         << "  --stats-interval-ms N  Also print the statistics line every N ms while running\n"
         << "                         (default: 0 = only at exit)\n"
+        << "  --worker-priority P    realtime (default) or normal: analysis worker thread\n"
+        << "                         priority (macOS: device IO workgroup, else time-constraint;\n"
+        << "                         Linux: SCHED_FIFO). Falls back to normal with a warning.\n"
         << "Ctrl-C stops playback and joins the analysis worker.\n"
         << "Use headphones for the passthrough test to avoid acoustic feedback.\n"
         << "AHS releases (oldest first):\n";
@@ -99,7 +103,7 @@ Options parse_options(int argc, char** argv) {
             if (argument != "--input" && argument != "--output" && argument != "--channels" &&
                 argument != "--sample-rate" && argument != "--frames" && argument != "--seconds" &&
                 argument != "--processor" && argument != "--gain" && argument != "--latency" &&
-                argument != "--stats-interval-ms") {
+                argument != "--stats-interval-ms" && argument != "--worker-priority") {
                 throw std::invalid_argument("Unknown option: " + std::string(argument));
             }
             if (++index == argc) {
@@ -119,6 +123,12 @@ Options parse_options(int argc, char** argv) {
             if (argument == "--processor") options.processor = std::string(value);
             if (argument == "--latency") options.latency_ms = parse_number(value, argument);
             if (argument == "--stats-interval-ms") options.stats_interval_ms = parse_number(value, argument);
+            if (argument == "--worker-priority") {
+                if (value != "realtime" && value != "normal") {
+                    throw std::invalid_argument("--worker-priority must be realtime or normal");
+                }
+                options.realtime_worker = value == "realtime";
+            }
             if (argument == "--gain") {
                 std::size_t consumed = 0;
                 try {
@@ -170,6 +180,11 @@ public:
     void start() override { worker_.start(); }
     void stop() noexcept override { worker_.stop(); }
     void rethrow_if_failed() const override { worker_.rethrow_if_failed(); }
+    void set_worker_realtime(rt_audio::RealtimeRequest request, rt_audio::RealtimeApply apply) override {
+        worker_.set_realtime(std::move(request), apply);
+    }
+    rt_audio::RealtimeLevel worker_realtime_level() const noexcept override { return worker_.realtime_level(); }
+    bool worker_realtime_settled() const noexcept override { return worker_.realtime_settled(); }
 
 private:
     rt_audio::PassthroughProcessor processor_;
@@ -178,12 +193,31 @@ private:
     rt_audio::AnalysisWorker worker_;
 };
 
+// Waits briefly for the worker thread to apply its priority, then prints the result.
+template <class Settled, class Level>
+void report_worker_priority(bool requested, Settled settled, Level level) {
+    if (!requested) {
+        std::cout << "Worker priority: normal (requested)\n";
+        return;
+    }
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    while (!settled() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    const auto reached = level();
+    if (reached == rt_audio::RealtimeLevel::none) {
+        std::cerr << "warning: worker real-time priority unavailable; running at normal priority\n";
+    }
+    std::cout << "Worker priority: " << rt_audio::to_string(reached) << '\n';
+}
+
 void print_statistics(const rt_audio::Statistics& stats) {
     std::cout << "callbacks=" << stats.callbacks << " frames=" << stats.processed_frames
               << " analysis_dropped=" << stats.analysis_dropped
               << " commands_dropped=" << stats.commands_dropped
               << " commands_rejected=" << stats.commands_rejected
               << " commands_applied=" << stats.commands_applied
+              << " commands_late=" << stats.commands_late
               << " input_missing=" << stats.input_missing
               << " invalid_callbacks=" << stats.invalid_callbacks
               << " input_overflows=" << stats.input_overflows
@@ -228,8 +262,16 @@ int run(const Options& options) {
     }
     std::cout << " Running for " << options.seconds << " seconds; Ctrl-C to stop.\n";
 
+    if (options.realtime_worker) {
+        // Worker period = one callback (the worker receives one tap per callback).
+        session->set_worker_realtime(
+            {options.config.frames_per_buffer / options.config.sample_rate, device.io_workgroup()},
+            &rt_audio::apply_realtime);
+    }
     std::signal(SIGINT, request_stop);
     session->start();
+    report_worker_priority(options.realtime_worker, [&] { return session->worker_realtime_settled(); },
+                           [&] { return session->worker_realtime_level(); });
     device.start();
     const auto stats_interval = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::duration<double, std::milli>(options.stats_interval_ms));

@@ -41,6 +41,8 @@ public:
     [[nodiscard]] bool write_tap(Fill&& fill) noexcept;
     [[nodiscard]] bool pop_command(typename Protocol::Command& command) noexcept;
     void command_applied() noexcept;
+    // Protocol-defined: the command just applied arrived late (see Statistics).
+    void command_late() noexcept;
 
 private:
     friend class Engine<Protocol>;
@@ -119,7 +121,7 @@ private:
     std::atomic<std::uint64_t> callbacks_{0}, processed_frames_{0},
         analysis_dropped_{0}, commands_dropped_{0}, commands_rejected_{0},
         commands_applied_{0}, input_missing_{0}, invalid_callbacks_{0},
-        input_overflows_{0}, output_underflows_{0};
+        input_overflows_{0}, output_underflows_{0}, commands_late_{0};
 };
 
 // Definitions live in detail/engine_impl.hpp; engine.cpp instantiates this one.

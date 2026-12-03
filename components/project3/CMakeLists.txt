@@ -10,7 +10,7 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 find_package(Threads REQUIRED)
-add_library(rt_audio_project3 STATIC src/engine.cpp src/processor.cpp src/worker.cpp)
+add_library(rt_audio_project3 STATIC src/engine.cpp src/processor.cpp src/realtime.cpp src/worker.cpp)
 add_library(rt_audio::project3 ALIAS rt_audio_project3)
 target_include_directories(rt_audio_project3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(rt_audio_project3 PUBLIC cxx_std_20)

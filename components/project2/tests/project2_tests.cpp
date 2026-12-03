@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -426,6 +427,89 @@ void test_worker_failure_does_not_interrupt_audio() {
     expect_throw<std::runtime_error>([&] { worker.rethrow_if_failed(); });
 }
 
+std::atomic<int> failing_apply_calls{0};
+std::atomic<bool> failing_apply_off_main{false};
+std::thread::id main_thread_id;
+
+rt_audio::RealtimeLevel failing_apply(const rt_audio::RealtimeRequest&) noexcept {
+    failing_apply_calls.fetch_add(1);
+    failing_apply_off_main.store(std::this_thread::get_id() != main_thread_id);
+    return rt_audio::RealtimeLevel::none;
+}
+
+struct WorkerRun {
+    std::vector<float> output;
+    std::uint64_t revision = 0;
+    bool submitted = false, valid = false;
+    rt_audio::Statistics stats{};
+    rt_audio::RealtimeLevel level = rt_audio::RealtimeLevel::none;
+    bool settled = false;
+};
+
+// mode 0: no request; 1: request whose apply fails; 2: request with the real apply.
+// Lockstep: each callback waits for the worker to analyse it, so the run is deterministic.
+WorkerRun run_worker(int mode) {
+    RecordingProcessor processor;
+    auto engine = std::make_unique<rt_audio::Project2>(rt_audio::StreamConfig{}, processor);
+    PublishingHandler handler;
+    rt_audio::AnalysisWorker worker(*engine, handler);
+    if (mode == 1) worker.set_realtime({4 / 48000.0, nullptr}, &failing_apply);
+    if (mode == 2) worker.set_realtime({4 / 48000.0, nullptr});
+    worker.start();
+    expect_throw<std::logic_error>([&] { worker.set_realtime({1e-3, nullptr}); });
+    CHECK(wait_until([&] { return worker.realtime_settled(); }));
+    WorkerRun run;
+    const std::array<float, 4> input{0.25F, 0.125F, -0.25F, -0.5F};
+    for (std::size_t n = 1; n <= 200; ++n) {
+        std::array<float, 4> output{};
+        CHECK(engine->process_callback(input.data(), output.data(), 4));
+        run.output.insert(run.output.end(), output.begin(), output.end());
+        CHECK(wait_until([&] { return handler.calls.load(std::memory_order_acquire) >= n; }));
+    }
+    worker.stop();
+    worker.rethrow_if_failed();
+    CHECK(!worker.failed());
+    run.revision = processor.current_revision;
+    run.submitted = handler.submitted;
+    run.valid = handler.valid;
+    run.stats = engine->statistics();
+    run.level = worker.realtime_level();
+    run.settled = worker.realtime_settled();
+    return run;
+}
+
+void test_realtime_failure_keeps_worker_behaviour() {
+    main_thread_id = std::this_thread::get_id();
+    const auto plain = run_worker(0), failed = run_worker(1), real = run_worker(2);
+    CHECK(plain.level == rt_audio::RealtimeLevel::none && plain.settled);
+    CHECK(failed.level == rt_audio::RealtimeLevel::none && failed.settled);
+    CHECK(failing_apply_calls.load() == 1 && failing_apply_off_main.load()); // applied on the worker thread
+    CHECK(plain.revision == 1 && plain.submitted && plain.valid);
+    for (const auto* run : {&failed, &real}) {
+        CHECK(run->output == plain.output);
+        CHECK(run->revision == plain.revision && run->submitted && run->valid);
+        CHECK(run->stats.callbacks == plain.stats.callbacks);
+        CHECK(run->stats.commands_applied == plain.stats.commands_applied);
+        CHECK(run->stats.analysis_dropped == plain.stats.analysis_dropped);
+        CHECK(run->stats.commands_dropped == plain.stats.commands_dropped);
+        CHECK(run->stats.commands_late == 0); // DefaultProtocol never reports lateness
+    }
+    std::cout << "  (real apply_realtime here: " << rt_audio::to_string(real.level) << ")\n";
+}
+
+void test_realtime_request_rules() {
+    CHECK(!rt_audio::RealtimeRequest{}.enabled());
+    CHECK(!rt_audio::RealtimeRequest(0.0, nullptr).enabled());
+    CHECK(!rt_audio::RealtimeRequest(-1.0, nullptr).enabled());
+    const rt_audio::RealtimeRequest a(0.002, nullptr);
+    auto b = a;
+    b = a;
+    CHECK(b.enabled() && b.period_s() == 0.002 && b.workgroup() == nullptr);
+    CHECK(rt_audio::apply_realtime(rt_audio::RealtimeRequest{}) == rt_audio::RealtimeLevel::none);
+    rt_audio::leave_realtime(); // safe without a join
+    CHECK(std::string(rt_audio::to_string(rt_audio::RealtimeLevel::workgroup)) == "workgroup");
+}
+
 } // namespace
 
 int main() {
@@ -441,6 +525,8 @@ int main() {
         {"100000 concurrent messages retain payload integrity", test_concurrent_ring_payload_integrity},
         {"analysis worker pipeline and lifecycle", test_analysis_worker_pipeline_and_lifecycle},
         {"worker failure preserves playback", test_worker_failure_does_not_interrupt_audio},
+        {"worker real-time failure leaves output and stats unchanged", test_realtime_failure_keeps_worker_behaviour},
+        {"real-time request rules", test_realtime_request_rules},
     };
     try {
         for (const auto& test : tests) {

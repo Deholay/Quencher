@@ -3,6 +3,13 @@
 
 #include <portaudio.h>
 
+#if defined(__APPLE__)
+#include <CoreAudio/CoreAudio.h>
+#include <os/workgroup.h>
+// From PortAudio's pa_mac_core.h (in the library, not installed by bootstrap_portaudio.sh).
+extern "C" AudioDeviceID PaMacCore_GetStreamInputDevice(PaStream* s);
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -25,6 +32,31 @@ public:
     ~PortAudioRuntime() { (void)Pa_Terminate(); }
     PortAudioRuntime(const PortAudioRuntime&) = delete;
     PortAudioRuntime& operator=(const PortAudioRuntime&) = delete;
+};
+
+// Retained IO workgroup of the stream's input device; released on destruction.
+class IoWorkgroup {
+public:
+    void* handle = nullptr;
+    IoWorkgroup() = default;
+    IoWorkgroup(const IoWorkgroup&) = delete;
+    IoWorkgroup& operator=(const IoWorkgroup&) = delete;
+    ~IoWorkgroup() {
+#if defined(__APPLE__)
+        if (handle) os_release(static_cast<os_workgroup_t>(handle));
+#endif
+    }
+    void query([[maybe_unused]] PaStream* stream) noexcept {
+#if defined(__APPLE__)
+        const AudioDeviceID device = PaMacCore_GetStreamInputDevice(stream);
+        if (device == kAudioObjectUnknown) return;
+        const AudioObjectPropertyAddress address{kAudioDevicePropertyIOThreadOSWorkgroup,
+                                                 kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+        os_workgroup_t workgroup = nullptr;
+        UInt32 size = sizeof workgroup;
+        if (AudioObjectGetPropertyData(device, &address, 0, nullptr, &size, &workgroup) == noErr) handle = workgroup;
+#endif
+    }
 };
 
 class AudioStream {
@@ -103,6 +135,7 @@ struct PortAudioDevice::Impl {
     PortAudioRuntime runtime;
     CallbackContext context;
     AudioStream stream;
+    IoWorkgroup workgroup;
     DeviceStreamInfo information;
 
     Impl(AudioCallback& engine, DeviceSelection selection)
@@ -129,6 +162,7 @@ struct PortAudioDevice::Impl {
             information.input_latency = reported->inputLatency;
             information.output_latency = reported->outputLatency;
         }
+        workgroup.query(stream.handle);
     }
 };
 
@@ -159,6 +193,8 @@ bool PortAudioDevice::aborted() const noexcept {
 const DeviceStreamInfo& PortAudioDevice::info() const noexcept {
     return impl_->information;
 }
+
+void* PortAudioDevice::io_workgroup() const noexcept { return impl_->workgroup.handle; }
 
 std::vector<DeviceInfo> PortAudioDevice::list_devices() {
     PortAudioRuntime runtime;

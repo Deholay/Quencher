@@ -126,7 +126,7 @@ rt_audio::AnalysisWorker worker(*engine, handler);
 | 偵測結果套用 | 同一個 64 點邊界 | 抵達後在下一個 64 點邊界**依序全部套用**，每筆推進 AHS 計時一個 hop |
 | 與 AHS 相同性 | 逐位元組相同（§1.6） | **不相同**：偵測晚生效；結果取決於 worker 執行時機，不同次執行可能不同 |
 
-split 版的佇列型別是 AHS 自己的型別，經由 `Engine<Protocol>` 走 Project 2 的 SPSC 與 worker（lock-free 行為不變）。`statistics()` 的 `analysis_dropped` 是遺失的 hop，`commands_dropped` 是 worker 重試 5 ms 仍送不進的偵測結果，`commands_applied` 是已套用的偵測筆數。
+split 版的佇列型別是 AHS 自己的型別，經由 `Engine<Protocol>` 走 Project 2 的 SPSC 與 worker（lock-free 行為不變）。`statistics()` 的 `analysis_dropped` 是遺失的 hop，`commands_dropped` 是 worker 重試 5 ms 仍送不進的偵測結果，`commands_applied` 是已套用的偵測筆數，`commands_late` 是其中晚到的筆數：套用時引擎已處理到該偵測所分析的 hop 之後第 2 個（含）以上的 hop，也就是至少有一個本來可以用上它的 hop 沒有用上。
 
 split 版目前紀錄（Apple M5／Apple clang，合成輸入，scratchpad 對照程式）：
 

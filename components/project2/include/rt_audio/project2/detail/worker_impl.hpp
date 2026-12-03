@@ -18,6 +18,23 @@ template <class Protocol>
 Worker<Protocol>::~Worker() { stop(); }
 
 template <class Protocol>
+void Worker<Protocol>::set_realtime(RealtimeRequest request, RealtimeApply apply) {
+    if (started_) throw std::logic_error("set_realtime must precede start()");
+    realtime_ = std::move(request);
+    realtime_apply_ = apply ? apply : &apply_realtime;
+}
+
+template <class Protocol>
+RealtimeLevel Worker<Protocol>::realtime_level() const noexcept {
+    return realtime_level_.load(std::memory_order_acquire);
+}
+
+template <class Protocol>
+bool Worker<Protocol>::realtime_settled() const noexcept {
+    return realtime_settled_.load(std::memory_order_acquire);
+}
+
+template <class Protocol>
 void Worker<Protocol>::start() {
     if (started_) throw std::logic_error("Worker is single-use");
     handler_.prepare(engine_.config());
@@ -50,6 +67,8 @@ void Worker<Protocol>::rethrow_if_failed() const {
 
 template <class Protocol>
 void Worker<Protocol>::run() noexcept {
+    if (realtime_.enabled()) realtime_level_.store(realtime_apply_(realtime_), std::memory_order_release);
+    realtime_settled_.store(true, std::memory_order_release);
     try {
         typename Protocol::Tap tap{};
         while (running_.load(std::memory_order_relaxed)) {
@@ -65,6 +84,7 @@ void Worker<Protocol>::run() noexcept {
         failed_.store(true, std::memory_order_release);
         running_.store(false, std::memory_order_relaxed);
     }
+    leave_realtime();
 }
 
 } // namespace rt_audio

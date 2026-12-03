@@ -94,6 +94,7 @@ make live
 | `--processor` | `passthrough` (def) / `latest` / release. `latest` = minphase now. Bit-exact = `v7-c0291dd1e` |
 | `--gain` | 0..1, def 0.1 (−20 dB, = AHS) |
 | `--latency MS` | dev buffer req, 0<x≤1000; def = dev low; actual printed |
+| `--worker-priority` | `realtime` (def) / `normal`. Worker thread only, never the cb. macOS: time-constraint (period = cb; computation ≥50 µs) + join input dev IO workgroup; Linux: SCHED_FIFO. Fail → warning, normal priority, same behaviour. Printed as `Worker priority: workgroup\|time_constraint\|sched_fifo\|none`. Same flag on `project3_live` (period = hop). |
 | `--frames` | 1..2048 |
 
 - AHS ⇒ 48000 Hz. Passthrough ⇒ headphones. Speakers + AHS = real loop, start quiet.
@@ -185,6 +186,7 @@ device.stop(); s->stop(); s->rethrow_if_failed();
 |---|---|
 | Q1 full (32) | drop new, `analysis_dropped++`, audio ok |
 | Q2 full (32) | false, `commands_dropped++`, retry ok |
+| cmd applied late (split: ≥2 hops after its hop) | `commands_late++` |
 | bad/stale cmd | false, `commands_rejected++` |
 | worker slow/dead | cb keeps state |
 | worker throws | `failed()`, audio ok, `rethrow_if_failed()` |

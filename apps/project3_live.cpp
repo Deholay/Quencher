@@ -29,6 +29,7 @@ struct Options {
     double stats_interval_ms = 0.0; // 0 = statistics only at exit
     std::string processor = "passthrough";
     bool explicit_lookahead = false, explicit_delay = false, explicit_frames = false, explicit_block = false;
+    bool realtime_worker = true; // --worker-priority realtime|normal
     bool list_devices = false;
     bool help = false;
 };
@@ -55,6 +56,10 @@ void print_usage() {
         << "  --seconds N            Run duration, >0 and <=86400 (default: 10)\n"
         << "  --stats-interval-ms N  Also print the statistics line every N ms while running\n"
         << "                         (default: 0 = only at exit)\n"
+        << "  --worker-priority P    realtime (default) or normal: processing worker thread\n"
+        << "                         priority (macOS: device IO workgroup, else time-constraint\n"
+        << "                         with period = hop; Linux: SCHED_FIFO). Falls back to\n"
+        << "                         normal with a warning.\n"
         << "Ctrl-C stops playback and joins the processing worker.\n"
         << "Use headphones for the passthrough test to avoid acoustic feedback.\n";
 }
@@ -94,7 +99,8 @@ Options parse_options(int argc, char** argv) {
             if (argument != "--input" && argument != "--output" && argument != "--channels" &&
                 argument != "--sample-rate" && argument != "--frames" && argument != "--seconds" &&
                 argument != "--block-frames" && argument != "--lookahead-frames" && argument != "--delay-frames" &&
-                argument != "--processor" && argument != "--stats-interval-ms") {
+                argument != "--processor" && argument != "--stats-interval-ms" &&
+                argument != "--worker-priority") {
                 throw std::invalid_argument("Unknown option: " + std::string(argument));
             }
             if (++index == argc) {
@@ -126,6 +132,12 @@ Options parse_options(int argc, char** argv) {
             if (argument == "--sample-rate") options.config.sample_rate = parse_number(value, argument);
             if (argument == "--seconds") options.seconds = parse_number(value, argument);
             if (argument == "--stats-interval-ms") options.stats_interval_ms = parse_number(value, argument);
+            if (argument == "--worker-priority") {
+                if (value != "realtime" && value != "normal") {
+                    throw std::invalid_argument("--worker-priority must be realtime or normal");
+                }
+                options.realtime_worker = value == "realtime";
+            }
         }
     }
     if (options.processor != "passthrough") {
@@ -226,8 +238,23 @@ int run(const Options& options) {
     }
     std::cout << "Processor: " << options.processor << ". Use headphones. Running for " << options.seconds << " seconds; Ctrl-C to stop.\n";
 
+    if (options.realtime_worker) {
+        worker.set_realtime({options.config.block_frames / options.config.sample_rate, device.io_workgroup()});
+    }
     std::signal(SIGINT, request_stop);
     worker.start();
+    if (options.realtime_worker) {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+        while (!worker.realtime_settled() && std::chrono::steady_clock::now() < until) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        if (worker.realtime_level() == rt_audio::project3::RealtimeLevel::none) {
+            std::cerr << "warning: worker real-time priority unavailable; running at normal priority\n";
+        }
+        std::cout << "Worker priority: " << rt_audio::project3::to_string(worker.realtime_level()) << '\n';
+    } else {
+        std::cout << "Worker priority: normal (requested)\n";
+    }
     device.start();
     const auto stats_interval = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::duration<double, std::milli>(options.stats_interval_ms));

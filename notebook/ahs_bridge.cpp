@@ -79,6 +79,11 @@ public:
     void start() override { worker_.start(); }
     void stop() noexcept override { worker_.stop(); }
     void rethrow_if_failed() const override { worker_.rethrow_if_failed(); }
+    void set_worker_realtime(rt_audio::RealtimeRequest request, rt_audio::RealtimeApply apply) override {
+        worker_.set_realtime(std::move(request), apply);
+    }
+    rt_audio::RealtimeLevel worker_realtime_level() const noexcept override { return worker_.realtime_level(); }
+    bool worker_realtime_settled() const noexcept override { return worker_.realtime_settled(); }
 private:
     rt_audio::PassthroughProcessor processor_;
     rt_audio::Project2 engine_;

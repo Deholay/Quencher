@@ -303,7 +303,7 @@ function poll() {
 
 const CARD = {
   p2: [["callbacks", "callbacks"], ["frames", "frames"], ["analysis_dropped", "分析丟棄", "bad"], ["commands_applied", "指令套用"],
-       ["commands_dropped", "指令丟棄", "bad"], ["commands_rejected", "指令拒絕", "bad"], ["input_overflows", "input overflow", "bad"], ["output_underflows", "output underflow", "bad"]],
+       ["commands_dropped", "指令丟棄", "bad"], ["commands_late", "偵測晚到", "warn"], ["commands_rejected", "指令拒絕", "bad"], ["input_overflows", "input overflow", "bad"], ["output_underflows", "output underflow", "bad"]],
   p3: [["callbacks", "callbacks"], ["processed_frames", "已處理 frames", "good"], ["fallback_frames", "原音備援 frames", "warn"], ["output_late", "輸出逾時", "warn"],
        ["output_stale", "輸出過期", "warn"], ["input_dropped", "輸入丟棄", "bad"], ["input_overflows", "input overflow", "bad"], ["output_underflows", "output underflow", "bad"]],
 };

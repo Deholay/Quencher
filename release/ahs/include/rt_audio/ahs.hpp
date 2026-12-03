@@ -2,6 +2,7 @@
 
 #include <rt_audio/project2/engine.hpp>
 #include <rt_audio/project2/processor.hpp>
+#include <rt_audio/project2/realtime.hpp>
 
 #include <memory>
 #include <span>
@@ -35,6 +36,11 @@ public:
     virtual void stop() noexcept = 0;
     // Call after stop(); rethrows an analysis worker failure.
     virtual void rethrow_if_failed() const = 0;
+    // Optional, before start(): real-time priority for the analysis worker thread
+    // (rt_audio/project2/realtime.hpp). Failure leaves the worker at normal priority.
+    virtual void set_worker_realtime(RealtimeRequest request, RealtimeApply apply) = 0;
+    [[nodiscard]] virtual RealtimeLevel worker_realtime_level() const noexcept = 0;
+    [[nodiscard]] virtual bool worker_realtime_settled() const noexcept = 0;
 };
 
 // Works for every release. Requires 48000 Hz; the engine prepares on creation.

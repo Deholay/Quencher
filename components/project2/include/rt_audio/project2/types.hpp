@@ -85,6 +85,9 @@ struct Statistics {
     std::uint64_t invalid_callbacks;
     std::uint64_t input_overflows;
     std::uint64_t output_underflows;
+    // Commands the protocol reported as applied later than its earliest possible
+    // point (CallbackPort::command_late(); meaning is protocol-defined).
+    std::uint64_t commands_late;
 };
 
 } // namespace rt_audio

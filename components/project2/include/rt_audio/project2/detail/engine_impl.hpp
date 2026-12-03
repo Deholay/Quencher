@@ -39,6 +39,11 @@ void CallbackPort<Protocol>::command_applied() noexcept {
 }
 
 template <class Protocol>
+void CallbackPort<Protocol>::command_late() noexcept {
+    engine_.commands_late_.fetch_add(1, std::memory_order_relaxed);
+}
+
+template <class Protocol>
 Engine<Protocol>::Engine(StreamConfig config, Processor& processor)
     : config_(config), processor_(processor) {
     if (!std::isfinite(config.sample_rate) || config.sample_rate < 8000.0 ||
@@ -112,7 +117,8 @@ Statistics Engine<Protocol>::statistics() const noexcept {
         input_missing_.load(std::memory_order_relaxed),
         invalid_callbacks_.load(std::memory_order_relaxed),
         input_overflows_.load(std::memory_order_relaxed),
-        output_underflows_.load(std::memory_order_relaxed)};
+        output_underflows_.load(std::memory_order_relaxed),
+        commands_late_.load(std::memory_order_relaxed)};
 }
 
 } // namespace rt_audio

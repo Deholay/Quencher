@@ -163,7 +163,8 @@ public:
         failed_ = false;
     }
 
-    // Port: push_tap(const Hop&) and pop_command(Detection&), command_applied().
+    // Port: push_tap(const Hop&) and pop_command(Detection&), command_applied(),
+    // command_late().
     template <class Port>
     void process(const ProcessBlock& block, Port& port) noexcept {
         failed_ = failed_ || !capture(block, port);
@@ -233,6 +234,9 @@ private:
             for (std::size_t i = 0; i < Protocol::command_capacity && port.pop_command(d); ++i) {
                 s.engine.apply(d);
                 port.command_applied();
+                // Late: at least one later hop was processed without this detection.
+                // Applying right after the next hop is the earliest a worker can manage.
+                if (tap_.sequence > d.sequence + 1) port.command_late();
             }
             std::size_t offset = 0;
             while (offset < hop_size) {
@@ -302,6 +306,11 @@ public:
     void start() override { worker_.start(); }
     void stop() noexcept override { worker_.stop(); }
     void rethrow_if_failed() const override { worker_.rethrow_if_failed(); }
+    void set_worker_realtime(RealtimeRequest request, RealtimeApply apply) override {
+        worker_.set_realtime(std::move(request), apply);
+    }
+    RealtimeLevel worker_realtime_level() const noexcept override { return worker_.realtime_level(); }
+    bool worker_realtime_settled() const noexcept override { return worker_.realtime_settled(); }
 
 private:
     Processor processor_;

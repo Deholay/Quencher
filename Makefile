@@ -10,7 +10,7 @@ LDFLAGS += -pthread
 PORTAUDIO_PREFIX ?= $(abspath build/portaudio)
 PORTAUDIO_CFLAGS ?= $(shell PKG_CONFIG_PATH="$(PORTAUDIO_PREFIX)/lib/pkgconfig:$$PKG_CONFIG_PATH" pkg-config --cflags portaudio-2.0 2>/dev/null)
 PORTAUDIO_LIBS ?= $(shell PKG_CONFIG_PATH="$(PORTAUDIO_PREFIX)/lib/pkgconfig:$$PKG_CONFIG_PATH" pkg-config --libs --static portaudio-2.0 2>/dev/null)
-CORE_OBJECTS := $(addprefix $(BUILD_DIR)/project2/,engine.o processor.o worker.o)
+CORE_OBJECTS := $(addprefix $(BUILD_DIR)/project2/,engine.o processor.o realtime.o worker.o)
 CORE_LIBRARY := $(BUILD_DIR)/librt_audio_project2.a
 DEVICE_OBJECT := $(BUILD_DIR)/project2/portaudio_device.o
 DEVICE_LIBRARY := $(BUILD_DIR)/librt_audio_project2_portaudio.a
@@ -83,7 +83,7 @@ $(BUILD_DIR)/project2_live: apps/project2_live.cpp $(DEVICE_LIBRARY) $(AHS_LIBRA
 -include $(CORE_OBJECTS:.o=.d) $(DEVICE_OBJECT:.o=.d) $(AHS_OBJECTS:.o=.d)
 
 PROJECT3_DIR := components/project3
-PROJECT3_OBJECTS := $(addprefix $(BUILD_DIR)/project3/,engine.o processor.o worker.o)
+PROJECT3_OBJECTS := $(addprefix $(BUILD_DIR)/project3/,engine.o processor.o realtime.o worker.o)
 PROJECT3_LIBRARY := $(BUILD_DIR)/librt_audio_project3.a
 PROJECT3_DEVICE := $(BUILD_DIR)/project3/portaudio_device.o
 PROJECT3_DEVICE_LIBRARY := $(BUILD_DIR)/librt_audio_project3_portaudio.a
