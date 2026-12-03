@@ -29,11 +29,12 @@ OUT = HERE / "out"
 sys.dont_write_bytecode = True  # no __pycache__ in notebook/
 sys.path.insert(0, str(ROOT / "notebook"))
 import ahs_rt  # noqa: E402  (bridge glue shared with the notebook)
+import kcs_rt  # noqa: E402
 
-ahs_rt.OUT = OUT  # keep UI runs out of notebook/out
+ahs_rt.OUT = kcs_rt.OUT = OUT  # keep UI runs out of notebook/out
 FS = 48000
 BUILD = ROOT / "build"
-KCS_BRIDGE = BUILD / "notebook" / "kcs_bridge"
+KCS_BRIDGE = kcs_rt.BRIDGE
 LIVE = {"p2": BUILD / "project2_live", "p3": BUILD / "project3_live"}
 AHS_SOURCES = ROOT.parent / "testdata"
 KCS_SOURCES = ROOT.parent / "KCS_demo_20261102_48k"
@@ -51,6 +52,27 @@ def sources(system):
     if system == "p2":
         return sorted(p.stem for p in AHS_SOURCES.glob("*.wav"))
     return sorted(p.name for p in KCS_SOURCES.iterdir() if (p / "01_input_mix_48k.wav").exists())
+
+
+# ---------- build freshness ----------
+
+build_lock = threading.Lock()  # one make/compile at a time
+
+
+def make(*targets):
+    """Let the Makefile (it tracks header deps) bring targets up to date; no-op when current."""
+    r = subprocess.run(["make", "-C", str(ROOT), *targets], capture_output=True, text=True, timeout=900)
+    if r.returncode:
+        raise RuntimeError(f"make {' '.join(targets)} failed:\n{r.stderr.strip()[-2000:]}")
+
+
+def ensure_bridge(mod, libs):
+    """Bridges are built outside the Makefile: rebuild when older than their .cpp or the libs they link."""
+    with build_lock:
+        make("component")
+        deps = [ROOT / "notebook" / f"{mod.BRIDGE.name}.cpp", *(BUILD / lib for lib in libs)]
+        if not mod.BRIDGE.exists() or mod.BRIDGE.stat().st_mtime < max(d.stat().st_mtime for d in deps):
+            mod.build()
 
 
 # ---------- offline ----------
@@ -133,10 +155,10 @@ def run_offline(body):
     source = body.get("source")
     if source not in sources(system):
         raise ValueError("unknown source")
-    if system == "p2" and not ahs_rt.BRIDGE.exists():
-        ahs_rt.build()
-    if system == "p3" and not KCS_BRIDGE.exists():
-        raise RuntimeError(f"missing {KCS_BRIDGE}; build it from notebook/kcs_rt.ipynb")
+    if system == "p2":
+        ensure_bridge(ahs_rt, ["librt_audio_ahs.a", "librt_audio_project2.a"])
+    else:
+        ensure_bridge(kcs_rt, ["librt_audio_kcs.a", "librt_audio_project3.a"])
     OUT.mkdir(parents=True, exist_ok=True)
     with offline_lock:
         return (offline_p2 if system == "p2" else offline_p3)(source, names)
@@ -195,6 +217,8 @@ class Live:
             if not lo <= v <= hi:
                 raise ValueError(f"{key} must be in [{lo}, {hi}]")
             args += [flag, str(v)]
+        with build_lock:  # rebuild a stale live binary before spawning it
+            make(str(LIVE[system].relative_to(ROOT)))
         with self.lock:
             if self.proc and self.proc.poll() is None:
                 raise RuntimeError("已有即時執行中，請先停止")
@@ -269,6 +293,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
+        # Block cross-site requests: any open web page could otherwise send a "simple" POST
+        # (text/plain, no CORS preflight) to 127.0.0.1 and start or stop live audio.
+        port = self.server.server_address[1]
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in (f"http://127.0.0.1:{port}", f"http://localhost:{port}"):
+            return self.send(403, {"error": "cross-origin request refused"})
+        if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+            return self.send(415, {"error": "Content-Type must be application/json"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except json.JSONDecodeError:
