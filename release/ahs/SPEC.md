@@ -142,8 +142,9 @@ split 版目前紀錄（Apple M5／Apple clang，合成輸入，scratchpad 對�
 | `v7-split-c0291dd1e` | split | 不同（偵測晚一個 callback） | 同 v7 管線 |
 | `v7-lowlat-c0291dd1e` | callback | 不同：pump 不等滿 64 點；無回授時等於 v7 平移 2.67 ms | 4.000 ms（所有 frames） |
 | `v7-lowlat-fir-c0291dd1e` | callback | 不同：lowlat ＋ 重取樣器換成線性相位 FIR（算法變更，通過 R2 準則） | **2.146 ms**（所有 frames） |
+| `v7-minphase-c0291dd1e` | callback | 不同：lowlat-fir 的重取樣器換成振幅相同的最小相位 FIR（算法變更，通過 R2 振幅準則；通帶群延遲 0.11–0.51／0.11–0.45 ms） | **0.271 ms**（脈衝峰值，所有 frames） |
 
-`"latest"` 現在是 `v7-lowlat-fir-c0291dd1e`（`make_session` 與 `make_processor` 皆是）。
+`"latest"` 現在是 `v7-minphase-c0291dd1e`（`make_session` 與 `make_processor` 皆是）。
 
 **算法變更只在 rt-audio 時**：upstream 仍須原樣；變更放在 release 自己的轉接檔，並附設計／驗證腳本與結果（例：`ahs-v7-lowlat-fir-c0291dd1e/design_fir.py`），PROVENANCE 寫明改了哪一塊、對照哪一份 AHS 規格、哪些驗證未做。要與 AHS 逐位元組相同，指定 `v7-c0291dd1e`。
 

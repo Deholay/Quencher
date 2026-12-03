@@ -26,7 +26,8 @@ AHS_OBJECTS := $(BUILD_DIR)/release/ahs/registry.o $(BUILD_DIR)/release/ahs/$(AH
   $(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/resample.o \
   $(BUILD_DIR)/release/ahs/ahs-v7-split-c0291dd1e/split.o \
   $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-c0291dd1e/lowlat.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-fir-c0291dd1e/fir.o
+  $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-fir-c0291dd1e/fir.o \
+  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/minphase.o
 AHS_LIBRARY := $(BUILD_DIR)/librt_audio_ahs.a
 
 .PHONY: all component test live
