@@ -2,6 +2,13 @@
 // AHS releases; all audio I/O is raw float32 files, results are one JSON line.
 //
 //   loop <release|passthrough> <src.f32> <path.f32> <g1> <g2> <t_step_s> <frames> <out_prefix> [clip|tanh]
+//        [auto|fast|paced|paced-rt]
+//     pacing (default auto = paced for split releases, else fast):
+//       fast      callbacks back to back (CPU stays busy)
+//       paced     one callback per frames/48000 s, sleep_until between them, normal priority
+//       paced-rt  as paced, callback thread and worker on real-time priority
+//                 (rt_audio::apply_realtime, period = frames/48000 s, no device workgroup)
+//     paced modes also write <out_prefix>_wake_us.f32: how late each callback started.
 //   latency <release> <frames>
 //   resampler
 //   stages <seconds>
@@ -10,6 +17,7 @@
 #include <rt_audio/project2.hpp>
 #include <rt_audio/project2/detail/engine_impl.hpp>
 #include <rt_audio/project2/detail/worker_impl.hpp>
+#include <rt_audio/project2/realtime.hpp>
 
 #include <algorithm>
 #include <array>
@@ -119,12 +127,28 @@ int loop(char** a) {
     // clip (default): mic = src + g*(path * clip(out)).
     // tanh (ahs_sim's speaker): mic = src + path * tanh(g*out) -- gain then soft saturation.
     const bool soft = std::string(a[10] ? a[10] : "clip") == "tanh";
+    const std::string pacing = a[10] && a[11] ? a[11] : "auto";
+    if (pacing != "auto" && pacing != "fast" && pacing != "paced" && pacing != "paced-rt") {
+        throw std::invalid_argument("pacing must be auto, fast, paced or paced-rt");
+    }
+    if (pacing == "fast" && is_split(name)) {
+        throw std::invalid_argument("split releases need paced pacing (their worker must keep up)");
+    }
     rt_audio::StreamConfig cfg{rate, 1, frames};
     auto session = open(name, cfg);
-    const bool paced = is_split(name); // split needs its worker to keep up: run in real time
+    // split needs its worker to keep up: run in real time
+    const bool paced = pacing == "auto" ? is_split(name) : pacing != "fast";
+    const bool rt = pacing == "paced-rt";
+    std::string rt_level = "off";
+    if (rt) {
+        const rt_audio::RealtimeRequest request(frames / rate, nullptr);
+        session->set_worker_realtime(request, &rt_audio::apply_realtime);
+        rt_level = rt_audio::to_string(rt_audio::apply_realtime(request)); // this (callback) thread
+    }
     const long n = static_cast<long>(src.size()) / frames * frames;
-    std::vector<float> mic(n), spk(n), drv(n), cb_us;
+    std::vector<float> mic(n), spk(n), drv(n), cb_us, wake_us;
     cb_us.reserve(static_cast<std::size_t>(n / frames));
+    if (paced) wake_us.reserve(static_cast<std::size_t>(n / frames));
     session->start();
     auto next = clk::now();
     for (long s = 0; s < n; s += frames) {
@@ -141,6 +165,7 @@ int loop(char** a) {
         }
         if (paced) { next += std::chrono::nanoseconds(static_cast<long>(1e9 * frames / rate)); std::this_thread::sleep_until(next); }
         const auto t0 = clk::now();
+        if (paced) wake_us.push_back(static_cast<float>(us(next, t0)));
         if (!session->callback().process_callback(&mic[static_cast<std::size_t>(s)], &spk[static_cast<std::size_t>(s)], frames)) {
             throw std::runtime_error("callback rejected");
         }
@@ -153,14 +178,19 @@ int loop(char** a) {
     }
     session->stop();
     session->rethrow_if_failed();
+    if (rt) rt_audio::leave_realtime();
+    if (paced) save(out + "_wake_us.f32", wake_us);
     save(out + "_mic.f32", mic);
     save(out + "_spk.f32", spk);
     save(out + "_cb_us.f32", cb_us);
     const auto st = session->callback().statistics();
     std::vector<double> d(cb_us.begin(), cb_us.end());
-    std::printf("{\"release\":\"%s\",\"split\":%s,\"paced\":%s,\"callbacks\":%llu,\"analysis_dropped\":%llu,"
+    std::printf("{\"release\":\"%s\",\"split\":%s,\"paced\":%s,\"pacing\":\"%s\",\"callback_rt\":\"%s\","
+                "\"worker_rt\":\"%s\",\"commands_late\":%llu,\"callbacks\":%llu,\"analysis_dropped\":%llu,"
                 "\"commands_dropped\":%llu,\"commands_applied\":%llu,\"callback_us\":%s}\n",
-                name.c_str(), paced ? "true" : "false", paced ? "true" : "false",
+                name.c_str(), is_split(name) ? "true" : "false", paced ? "true" : "false", pacing.c_str(),
+                rt_level.c_str(), rt_audio::to_string(session->worker_realtime_level()),
+                static_cast<unsigned long long>(st.commands_late),
                 static_cast<unsigned long long>(st.callbacks), static_cast<unsigned long long>(st.analysis_dropped),
                 static_cast<unsigned long long>(st.commands_dropped), static_cast<unsigned long long>(st.commands_applied),
                 summary(d).c_str());
@@ -315,7 +345,7 @@ int comm(char** a) {
 int main(int argc, char** argv) {
     try {
         const std::string mode = argc > 1 ? argv[1] : "";
-        if (mode == "loop" && (argc == 10 || argc == 11)) return loop(argv);
+        if (mode == "loop" && argc >= 10 && argc <= 12) return loop(argv);
         if (mode == "latency" && argc == 4) return latency(argv);
         if (mode == "resampler" && argc == 2) return resampler();
         if (mode == "stages" && argc == 3) return stages(argv);

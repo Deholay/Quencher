@@ -89,15 +89,19 @@ def make_path(length_ms=50, direct_ms=2.0, t60_s=0.15, seed=1):
     return h.astype(np.float32)
 
 
-def run_loop(release, src, path, g1_db, g2_db, step_s, frames=128, speaker="clip"):
-    """Closed loop: mic = src + g*(path * speaker). Returns dict(stats, mic, spk, cb_us)."""
+def run_loop(release, src, path, g1_db, g2_db, step_s, frames=128, speaker="clip", pacing="auto"):
+    """Closed loop: mic = src + g*(path * speaker). Returns dict(stats, mic, spk, cb_us[, wake_us]).
+    pacing: auto | fast | paced | paced-rt (see ahs_bridge.cpp)."""
     prefix = OUT / f"loop_{release}"
     src_f, path_f = OUT / "src.f32", OUT / "path.f32"
     np.asarray(src, np.float32).tofile(src_f)
     np.asarray(path, np.float32).tofile(path_f)
-    stats = _run("loop", release, src_f, path_f, g1_db, g2_db, step_s, frames, prefix, speaker)
+    stats = _run("loop", release, src_f, path_f, g1_db, g2_db, step_s, frames, prefix, speaker, pacing)
     rd = lambda s: np.fromfile(f"{prefix}_{s}.f32", dtype=np.float32)
-    return {"stats": stats, "mic": rd("mic"), "spk": rd("spk"), "cb_us": rd("cb_us")}
+    r = {"stats": stats, "mic": rd("mic"), "spk": rd("spk"), "cb_us": rd("cb_us")}
+    if stats["paced"]:
+        r["wake_us"] = rd("wake_us")
+    return r
 
 
 def latency(release, frames):
