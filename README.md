@@ -8,9 +8,12 @@ C++20. Two standalone components.
 | P3 key-click | in SPSC → bg DSP → out SPSC; fixed delay + dry fallback | [P3](components/project3/README.md) |
 
 - P2: AHS via `release/ahs/`. Default = passthrough.
-- P3: passthrough only. `rt_audio/project3.hpp`, ns/target `rt_audio::project3`. `./build/project3_sim`.
+- P3: KCS via `release/kcs/` ([SPEC](release/kcs/SPEC.md)). Default = passthrough. `rt_audio/project3.hpp`, ns/target `rt_audio::project3`. `./build/project3_sim`; live `./build/project3_live --processor kcs-latest`.
 - `make test` = both. `make live` = both live apps.
 - Console (shared UI, P2+P3): `python3 frontend/server.py` → http://127.0.0.1:8765. Offline A/B via `notebook/*_bridge`, live via `*_live --stats-interval-ms`.
+  - Rebuilds stale bridges / live bins via `make` before each run (live still needs PortAudio).
+  - P3 offline hop = 32 = live KCS default; live KCS frames ≤128, `--block-frames` = `--frames`.
+  - POST: same-origin `application/json` only.
 
 Below = P2.
 

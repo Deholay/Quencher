@@ -38,6 +38,10 @@ KCS_BRIDGE = kcs_rt.BRIDGE
 LIVE = {"p2": BUILD / "project2_live", "p3": BUILD / "project3_live"}
 AHS_SOURCES = ROOT.parent / "testdata"
 KCS_SOURCES = ROOT.parent / "KCS_demo_20261102_48k"
+# P3 offline hop = worker block = callback, same as project3_live's KCS default
+# (kcs::recommended_block_frames), so offline A/B matches a default live run.
+P3_HOP = 32
+P3_KCS_MAX_FRAMES = 128  # KCS releases reject larger callbacks/hops
 P2_SCENARIO = {"g1_db": -20.0, "g2_db": 6.0, "step_s": 4.0, "seconds": 12.0}
 
 
@@ -126,7 +130,7 @@ def offline_p3(case, names):
     mix.tofile(in_f)
     for name in names:
         prefix = OUT / f"p3_{name}"
-        r = subprocess.run([str(KCS_BRIDGE), "run", name, str(in_f), str(prefix), "128", "sync"],
+        r = subprocess.run([str(KCS_BRIDGE), "run", name, str(in_f), str(prefix), str(P3_HOP), "sync"],
                            capture_output=True, text=True, timeout=600)
         if r.returncode:
             raise RuntimeError(r.stderr.strip() or f"kcs_bridge failed ({r.returncode})")
@@ -138,7 +142,7 @@ def offline_p3(case, names):
     clean = folder / "03_clean_reference_48k.wav"
     if clean.exists():
         tracks.append(track("p3_clean", "乾淨參考（無按鍵）", read_wav48(clean)))
-    return {"tracks": tracks, "marker_s": None, "note": "輸出已依固定延遲對齊輸入"}
+    return {"tracks": tracks, "marker_s": None, "note": f"hop {P3_HOP} frames（同即時預設）；輸出已依固定延遲對齊輸入"}
 
 
 offline_lock = threading.Lock()  # bridges share scratch files in OUT
@@ -213,10 +217,14 @@ class Live:
                 continue
             if key in ("gain", "latency") and system != "p2":
                 continue
+            if key == "frames" and system == "p3" and name != "passthrough":
+                hi = P3_KCS_MAX_FRAMES
             v = kind(v)
             if not lo <= v <= hi:
                 raise ValueError(f"{key} must be in [{lo}, {hi}]")
             args += [flag, str(v)]
+            if key == "frames" and system == "p3" and name != "passthrough":
+                args += ["--block-frames", str(v)]  # KCS hop = callback, as in the offline bridge
         with build_lock:  # rebuild a stale live binary before spawning it
             make(str(LIVE[system].relative_to(ROOT)))
         with self.lock:
@@ -282,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/config":
             return self.guard(lambda: {s: {"releases": releases(s), "sources": sources(s),
                                            "live_ready": LIVE[s].exists()} for s in ("p2", "p3")}
-                              | {"p2_scenario": P2_SCENARIO})
+                              | {"p2_scenario": P2_SCENARIO, "p3_hop": P3_HOP, "p3_kcs_max_frames": P3_KCS_MAX_FRAMES})
         if path == "/api/devices":
             return self.guard(devices)
         if path == "/api/live":

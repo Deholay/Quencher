@@ -267,6 +267,7 @@ function renderLiveForm() {
   $("#liveRel").innerHTML = c.releases.filter((n) => !n.includes("split") || state.sys === "p2")
     .map((n) => `<option>${n}</option>`).join("");
   $("#liveRel").value = c.releases[c.releases.length - 1];
+  frameLimit();
   $("#start").disabled = !c.live_ready;
   if (!c.live_ready) $("#liveErr").textContent = "尚未建置即時程式：在 rt-audio/ 執行 make live";
   if (!state.devices) return;
@@ -274,6 +275,13 @@ function renderLiveForm() {
   $("#inDev").innerHTML = state.devices.filter((d) => d.inputs).map((d) => opt(d, d.default_input)).join("");
   $("#outDev").innerHTML = state.devices.filter((d) => d.outputs).map((d) => opt(d, d.default_output)).join("");
 }
+
+function frameLimit() {  // KCS releases take at most 128 frames; hop follows frames
+  const kcs = state.sys === "p3" && $("#liveRel").value !== "passthrough";
+  $("#frames").max = kcs ? state.cfg.p3_kcs_max_frames : 2048;
+  $("#frames").placeholder = kcs ? `預設 ${state.cfg.p3_hop}（同離線）` : "預設";
+}
+$("#liveRel").onchange = frameLimit;
 
 $("#start").onclick = async () => {
   $("#liveErr").textContent = ""; state.prevStats = null; state.rates = {};
