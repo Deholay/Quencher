@@ -174,8 +174,11 @@ device.stop(); s->stop(); s->rethrow_if_failed();
 | `v7-lowlat-c0291dd1e` | callback | = v7, pump runs engine on available smp (no 64-smp wait); engine/resampler untouched | ≠; open loop = v7 shifted 2.67 ms |
 | `v7-lowlat-fir-c0291dd1e` | callback | lowlat + linear-phase FIR 48↔16 (111/97 taps) replaces Speex Q4; passes AHS R2 | ≠ (algorithm change) |
 | `v7-minphase-c0291dd1e` | callback | lowlat-fir taps → minimum phase, same magnitude; passes AHS R2 magnitude | ≠ (algorithm change) |
+| `v7-minphase-phpr-c0291dd1e` | callback, **experimental** | minphase + PHPR skips in-main-lobe checkpoints (AHS#14 C-A) | ≠ (patched detector) |
+| `v7-minphase-hp100-c0291dd1e` | callback, **experimental** | minphase + 100 Hz output high-pass (AHS#14 C-B) | ≠ (patched engine) |
+| `v7-minphase-phpr-hp100-c0291dd1e` | callback, **experimental** | minphase + C-A + C-B | ≠ (patched) |
 
-- `make_session` = all. `make_processor` = callback only (`latest` = newest callback). `latest` = `v7-minphase-c0291dd1e` today.
+- `make_session` = all. `make_processor` = callback only (`latest` = newest callback). `latest` = `v7-minphase-c0291dd1e` today; experimental releases are never `latest`.
 - Src AHS `codex/item2-round45-20261013` @ `c0291dd1e`. `upstream/` verbatim, SHA-256 in `PROVENANCE.md`. Multi-ver: macro ns rename + Speex `RANDOM_PREFIX`.
 - Codebase audio latency (impulse, open loop): v7 6.67 ms (= Speex 4.0 + 64-smp wait 2.67); lowlat 4.00 ms (Speex only); lowlat-fir 2.15 ms (FIR 1.15 + 1.00); minphase **0.27 ms** (impulse peak; passband group delay 0.11–0.51 + 0.11–0.45 ms). E2E = this + dev in/out buffer. Smaller cb trims dev buffer only.
 - New release → [SPEC §2](release/ahs/SPEC.md).

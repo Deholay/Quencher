@@ -16,17 +16,25 @@
 #include <tuple>
 #include <type_traits>
 
-// Same renaming as ahs-v7-c0291dd1e: identical upstream, identical symbols.
-#define ahs rt_audio_ahs_v7_c0291dd1e
-#define ahs_live rt_audio_ahs_live_v7_c0291dd1e
+// Default: the same renaming as ahs-v7-c0291dd1e (identical upstream, identical
+// symbols). A release that builds against a different upstream tree (e.g. the
+// experimental low-frequency patch) defines all three macros first, so its engine
+// and this pipeline get their own names and never clash with the others (ODR).
+#ifndef RT_AHS_FIR_UPSTREAM
+#define RT_AHS_FIR_UPSTREAM rt_audio_ahs_v7_c0291dd1e
+#define RT_AHS_FIR_LIVE rt_audio_ahs_live_v7_c0291dd1e
+#define RT_AHS_FIR_NS v7_fir_pipeline
+#endif
+#define ahs RT_AHS_FIR_UPSTREAM
+#define ahs_live RT_AHS_FIR_LIVE
 #include "live_pipeline.h"
 #undef ahs_live
 #undef ahs
 
-namespace rt_audio::ahs::v7_fir_pipeline {
+namespace rt_audio::ahs::RT_AHS_FIR_NS {
 
-namespace up = ::rt_audio_ahs_v7_c0291dd1e;
-namespace live = ::rt_audio_ahs_live_v7_c0291dd1e;
+namespace up = ::RT_AHS_FIR_UPSTREAM;
+namespace live = ::RT_AHS_FIR_LIVE;
 
 // Streaming 48 -> 16 kHz: y[m] = sum_k h[k] x[3m - k]. Double-written history
 // keeps every dot product contiguous; no allocation after construction.
@@ -78,12 +86,16 @@ inline constexpr std::size_t max_chunk = 64;
 // v7-lowlat pipeline (engine on whatever mic+reference both hold) with the FIR
 // pair. Mono mixing, finite checks, silent priming and call order follow
 // upstream LivePipeline / RenderReference.
-template <const auto& down_taps, const auto& up_taps>
+// make_config: engine configuration; upstream LivePipeline::config() unless a
+// release deliberately runs another one.
+using MakeConfig = up::EngineConfig (*)();
+
+template <const auto& down_taps, const auto& up_taps, MakeConfig make_config = &live::LivePipeline::config>
 class Pipeline {
 public:
     explicit Pipeline(std::size_t capacity)
         : mic_(capacity), reference_(capacity), output_(capacity * 3),
-          engine_(live::LivePipeline::config()) {}
+          engine_(make_config()) {}
 
     bool capture(const float* input, std::size_t count, unsigned channels) noexcept {
         for (std::size_t i = 0; i < count; ++i) {
@@ -148,7 +160,8 @@ private:
 };
 
 // name: release name, for error messages.
-template <const auto& down_taps, const auto& up_taps, const char* name>
+template <const auto& down_taps, const auto& up_taps, const char* name,
+          MakeConfig make_config = &live::LivePipeline::config>
 class Processor final : public RealtimeProcessor {
 public:
     explicit Processor(float output_gain) : gain_(output_gain) {}
@@ -157,7 +170,7 @@ public:
         if (config.sample_rate != 48000.0) {
             throw std::invalid_argument(std::string("AHS release ") + name + " requires 48000 Hz");
         }
-        pipeline_ = std::make_unique<Pipeline<down_taps, up_taps>>(std::size_t{max_frames} * 8);
+        pipeline_ = std::make_unique<Pipeline<down_taps, up_taps, make_config>>(std::size_t{max_frames} * 8);
         if (!pipeline_->committed(nullptr, config.frames_per_buffer, config.channels, true)) {
             throw std::runtime_error("AHS reference priming failed");
         }
@@ -177,8 +190,8 @@ public:
 
 private:
     float gain_;
-    std::unique_ptr<Pipeline<down_taps, up_taps>> pipeline_;
+    std::unique_ptr<Pipeline<down_taps, up_taps, make_config>> pipeline_;
     bool failed_ = false;
 };
 
-} // namespace rt_audio::ahs::v7_fir_pipeline
+} // namespace rt_audio::ahs::RT_AHS_FIR_NS

@@ -146,6 +146,8 @@ split 版目前紀錄（Apple M5／Apple clang，合成輸入，scratchpad 對�
 
 `"latest"` 現在是 `v7-minphase-c0291dd1e`（`make_session` 與 `make_processor` 皆是）。
 
+**實驗版本**（`Release::experimental == true`）：在 rt-audio 端修改了 upstream 演算法、AHS 還沒採納的版本。可以用名稱選擇，但**永遠不會是 `"latest"`**。目前有：`v7-minphase-phpr-c0291dd1e`、`v7-minphase-hp100-c0291dd1e`、`v7-minphase-phpr-hp100-c0291dd1e`，都是 AHS#14 低頻修正的試做，細節見 `lowfreq-patch-c0291dd1e/PROVENANCE.md`。這三個版本是 §2.3 第 4 條「不得修改 upstream 行為」的明列例外：修改只在 `lowfreq-patch-c0291dd1e/` 內，`ahs-v7-c0291dd1e/upstream/` 仍逐位元組不變。
+
 **算法變更只在 rt-audio 時**：upstream 仍須原樣；變更放在 release 自己的轉接檔，並附設計／驗證腳本與結果（例：`ahs-v7-lowlat-fir-c0291dd1e/design_fir.py`），PROVENANCE 寫明改了哪一塊、對照哪一份 AHS 規格、哪些驗證未做。要與 AHS 逐位元組相同，指定 `v7-c0291dd1e`。
 
 ### 1.8 不在範圍內

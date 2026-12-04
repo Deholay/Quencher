@@ -19,6 +19,9 @@ struct Release {
     // "callback": whole AHS engine inside the audio callback (bit-identical to AHS).
     // "split": detector on the analysis worker, AHS types over the SPSC queues.
     std::string_view architecture;
+    // true: rt-audio-side change to the upstream algorithm that AHS has not yet
+    // adopted (see the release's PROVENANCE.md). Selectable by name, never "latest".
+    bool experimental = false;
 };
 
 // Oldest first; the last entry is the newest release.
