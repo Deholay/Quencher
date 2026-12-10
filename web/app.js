@@ -121,8 +121,12 @@ function toggle(i) {
 function select(i, at, play) {
   const t = state.tracks[i], prev = state.active;
   const go = () => { audio.currentTime = Math.max(0, Math.min(at, t.seconds - 0.01)); if (play) audio.play().catch(() => {}); };
+  // Drop a seek still waiting from a previous quick switch, or it would fire for this source.
+  if (state.pendingGo) audio.removeEventListener("loadedmetadata", state.pendingGo);
+  state.pendingGo = null;
   if (i !== prev) {
     audio.src = t.url; state.active = i;
+    state.pendingGo = go;
     audio.addEventListener("loadedmetadata", go, { once: true });
   } else go();
   $$(".track").forEach((r) => r.classList.toggle("active", +r.dataset.i === i));
@@ -180,9 +184,20 @@ addEventListener("resize", drawAll);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
 
 // ---------- live ----------
+// A failed or empty device list must not block the form: fall back to the system default
+// devices and say why in #devNote (kept apart from #liveErr, which start/stop errors reuse).
 async function loadDevices() {
-  try { state.devices = await api("/devices"); renderParams(); }
-  catch (e) { $("#liveErr").textContent = "無法列出裝置：" + e.message; }
+  let note = "";
+  try {
+    const d = await api("/devices");
+    state.devices = Array.isArray(d) ? d : [];
+    if (!state.devices.length) note = "找不到音訊裝置，將使用系統預設。";
+  } catch (e) {
+    state.devices = [];
+    note = "無法列出裝置（" + e.message + "），將使用系統預設。";
+  }
+  $("#devNote").textContent = note;
+  renderParams();
 }
 function renderLiveForm() {
   const s = sys();

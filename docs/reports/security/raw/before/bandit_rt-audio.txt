@@ -1,0 +1,293 @@
+Run started:2026-12-10 09:25:31.930732+00:00
+
+Test results:
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: rt-audio/notebook/ahs_rt.py:6:0
+5	import shutil
+6	import subprocess
+7	from pathlib import Path
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html
+   Location: rt-audio/notebook/ahs_rt.py:26:4
+25	        raise RuntimeError("need a C++20 compiler")
+26	    subprocess.run(["make", "-C", str(ROOT), "component", "-j4"], check=True,
+27	                   capture_output=True, text=True)
+28	    BUILD.mkdir(parents=True, exist_ok=True)
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:26:4
+25	        raise RuntimeError("need a C++20 compiler")
+26	    subprocess.run(["make", "-C", str(ROOT), "component", "-j4"], check=True,
+27	                   capture_output=True, text=True)
+28	    BUILD.mkdir(parents=True, exist_ok=True)
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:38:8
+37	           "-o", str(BRIDGE)]
+38	    r = subprocess.run(cmd, capture_output=True, text=True)
+39	    if r.returncode:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:45:8
+44	def _run(*args, timeout=600):
+45	    r = subprocess.run([str(BRIDGE), *map(str, args)], capture_output=True, text=True, timeout=timeout)
+46	    if r.returncode:
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html
+   Location: rt-audio/notebook/ahs_rt.py:185:11
+184	    src.mkdir(parents=True, exist_ok=True)
+185	    arch = subprocess.run(["git", "-C", str(AHS_REPO), "archive", AHS_COMMIT, "src", "apps"],
+186	                          capture_output=True)
+187	    if arch.returncode:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:185:11
+184	    src.mkdir(parents=True, exist_ok=True)
+185	    arch = subprocess.run(["git", "-C", str(AHS_REPO), "archive", AHS_COMMIT, "src", "apps"],
+186	                          capture_output=True)
+187	    if arch.returncode:
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html
+   Location: rt-audio/notebook/ahs_rt.py:189:4
+188	        return None
+189	    subprocess.run(["tar", "-x", "-C", str(src)], input=arch.stdout, check=True)
+190	    cxx = shutil.which("c++") or shutil.which("clang++")
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:189:4
+188	        return None
+189	    subprocess.run(["tar", "-x", "-C", str(src)], input=arch.stdout, check=True)
+190	    cxx = shutil.which("c++") or shutil.which("clang++")
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:191:8
+190	    cxx = shutil.which("c++") or shutil.which("clang++")
+191	    r = subprocess.run([cxx, "-std=c++17", "-O3", "-DNDEBUG", "-I", str(src / "src"),
+192	                        "-I", str(src / "apps"), str(src / "apps/ahs_sim.cpp"), "-o", str(AHS_SIM)],
+193	                       capture_output=True, text=True)
+194	    if r.returncode:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:201:8
+200	    """ahs_sim --mode msg -> {config: MSG dB}. bypass is always included."""
+201	    r = subprocess.run([str(AHS_SIM), "--mode", "msg", "--in", str(wav), "--msg-configs", configs,
+202	                        *map(str, args)], capture_output=True, text=True, timeout=600)
+203	    if r.returncode:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/ahs_rt.py:215:8
+214	    """ahs_sim's own synthetic path (200 taps @16 kHz, 3 modes Q=300) -> 48 kHz, peak |H| = 0 dB."""
+215	    r = subprocess.run([str(AHS_SIM), "--mode", "path", "--in", str(wav)],
+216	                       capture_output=True, text=True, check=True)
+217	    h16 = np.array([float(l.split(",")[1]) for l in r.stdout.splitlines()[1:]])[:200]
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: rt-audio/notebook/cpu_floor.py:18:0
+17	import platform
+18	import subprocess
+19	import sys
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/cpu_floor.py:40:11
+39	def sh(*cmd):
+40	    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+41	
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: rt-audio/notebook/kcs_rt.py:7:0
+6	import shutil
+7	import subprocess
+8	import sys
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html
+   Location: rt-audio/notebook/kcs_rt.py:33:4
+32	        raise RuntimeError("need a C++20 compiler")
+33	    subprocess.run(["make", "-C", str(ROOT), "component", "-j4"], check=True, capture_output=True, text=True)
+34	    BUILD.mkdir(parents=True, exist_ok=True)
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/kcs_rt.py:33:4
+32	        raise RuntimeError("need a C++20 compiler")
+33	    subprocess.run(["make", "-C", str(ROOT), "component", "-j4"], check=True, capture_output=True, text=True)
+34	    BUILD.mkdir(parents=True, exist_ok=True)
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/kcs_rt.py:41:8
+40	           "-o", str(BRIDGE)]
+41	    r = subprocess.run(cmd, capture_output=True, text=True)
+42	    if r.returncode:
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/kcs_rt.py:48:8
+47	def _run(*args, timeout=600):
+48	    r = subprocess.run([str(BRIDGE), *map(str, args)], capture_output=True, text=True, timeout=timeout)
+49	    if r.returncode:
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: rt-audio/notebook/kcs_rt.py:57:4
+56	    sr, x = wavfile.read(path)
+57	    assert sr == FS and x.dtype == np.int16 and x.ndim == 1, path
+58	    return (x.astype(np.float64) / 32767.0 / gain).astype(np.float32)   # undo the demo's write gain
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html
+   Location: rt-audio/notebook/kcs_rt.py:111:11
+110	    import item3_score
+111	    head = subprocess.run(["git", "-C", str(KCS_REPO), "rev-parse", "--short", "HEAD"],
+112	                          capture_output=True, text=True).stdout.strip()
+113	    return item3_score, head
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: rt-audio/notebook/kcs_rt.py:111:11
+110	    import item3_score
+111	    head = subprocess.run(["git", "-C", str(KCS_REPO), "rev-parse", "--short", "HEAD"],
+112	                          capture_output=True, text=True).stdout.strip()
+113	    return item3_score, head
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: rt-audio/release/kcs/kcs-v23-ce6237c12/upstream/scripts/item3_transient_v17.py:128:8
+127	        # 完整性檢查先於求解與寫入；不得以 bypass 掩蓋排程錯誤。
+128	        assert g >= self._previous_end, 'overlapping repair windows'
+129	        indices = [g + j - (t - self.latency_samples) for j in range(B)]
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: rt-audio/release/kcs/kcs-v23-ce6237c12/upstream/scripts/item3_transient_v17.py:130:8
+129	        indices = [g + j - (t - self.latency_samples) for j in range(B)]
+130	        assert g >= 0 and all(0 <= i < len(self._fifo) for i in indices), \
+131	            'repair source already emitted or unavailable'
+132	        replacement = self._fit()  # 整段候選完成前，FIFO 完全不動。
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: rt-audio/release/kcs/kcs-v23-ce6237c12/upstream/scripts/item3_transient_v23.py:131:8
+130	        # 完整性檢查先於求解與寫入；不得以 bypass 掩蓋排程錯誤。
+131	        assert g >= self._previous_end, 'overlapping repair windows'
+132	        indices = [g + j - (t - self.latency_samples) for j in range(B)]
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: rt-audio/release/kcs/kcs-v23-ce6237c12/upstream/scripts/item3_transient_v23.py:133:8
+132	        indices = [g + j - (t - self.latency_samples) for j in range(B)]
+133	        assert g >= 0 and all(0 <= i < len(self._fifo) for i in indices), \
+134	            'repair source already emitted or unavailable'
+135	        S_dbfs = 10 * np.log10(max(short, 1e-12))
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 1520
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 26
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 0
+		High: 26
+Files skipped (0):

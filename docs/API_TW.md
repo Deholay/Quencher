@@ -11,6 +11,9 @@ Base URL：`http://127.0.0.1:8765/api/v1`。請求與回應皆為 JSON（UTF-8�
 | `Host` 必須是 `127.0.0.1:<port>`、`localhost:<port>` 或 `[::1]:<port>`（防 DNS rebinding） | 421 |
 | POST：若帶 `Origin`，必須是上列主機之一（防跨站請求） | 403 |
 | POST：`Content-Type: application/json`，body 為 JSON 物件且 ≤ 64 KiB | 415／413／400 |
+| `Content-Length` 必須是非負整數；不支援 `Transfer-Encoding`（chunked） | 400 |
+| JSON 的 `NaN`／`Infinity`、布林值或非有限數值作為參數 | 400 |
+| 路由未讀取的請求主體會使連線關閉；請求中途沉默 30 秒的用戶端會被斷線 | – |
 | body 有未知欄位或數值不合法 | 400 |
 | 引擎或建置失敗 | 500 |
 

@@ -6,6 +6,7 @@ the REST API, the web UI and the CLI only talk to this interface; nothing above 
 about C++ binaries, file layouts or a specific algorithm. See docs/ALGORITHM_INTERFACE.md.
 """
 
+import math
 import re
 from dataclasses import asdict, dataclass, field
 
@@ -47,11 +48,20 @@ class Param:
         """User value -> int/float within [lo, hi]; None/"" -> None. Raises ValueError."""
         if value is None or value == "":
             return None
-        v = int(value) if self.kind in ("int", "device_in", "device_out") else float(value)
-        if isinstance(value, float) and self.kind != "float" and value != int(value):
-            raise ValueError(f"{self.key} must be an integer")
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            raise ValueError(f"{self.key} must be a number")
+        try:
+            v = float(value)
+        except OverflowError:
+            raise ValueError(f"{self.key} is out of range")
+        if not math.isfinite(v):  # NaN compares false against lo/hi and would slip through
+            raise ValueError(f"{self.key} must be a finite number")
         if (self.lo is not None and v < self.lo) or (self.hi is not None and v > self.hi):
             raise ValueError(f"{self.key} must be in [{self.lo}, {self.hi}]")
+        if self.kind in ("int", "device_in", "device_out"):
+            if v != int(v):
+                raise ValueError(f"{self.key} must be an integer")
+            return int(v)
         return v
 
 

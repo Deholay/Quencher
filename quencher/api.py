@@ -20,6 +20,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.css": ("app.css", "text/css; charset=utf-8"),
           "/icon.svg": ("icon.svg", "image/svg+xml")}
 MAX_BODY = 64 * 1024
+REQUEST_TIMEOUT = 30  # seconds a client may stay silent mid-request before the socket is closed
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -41,9 +42,17 @@ class HttpError(Exception):
         self.code = code
 
 
-def make_handler(service: Service):
+def _no_constants(name):
+    raise HttpError(400, f"{name} is not allowed in JSON")  # NaN/Infinity slip past range checks
+
+
+def make_handler(service: Service, timeout=REQUEST_TIMEOUT):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def setup(self):  # socket timeout (StreamRequestHandler): a silent client cannot pin a thread
+            self.timeout = timeout
+            super().setup()
 
         def version_string(self):  # no Python/BaseHTTP version disclosure
             return "Quencher"
@@ -77,22 +86,32 @@ def make_handler(service: Service):
                 raise HttpError(403, "cross-origin request refused")
             if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
                 raise HttpError(415, "Content-Type must be application/json")
-            try:
-                n = int(self.headers.get("Content-Length") or 0)
-            except ValueError:
-                raise HttpError(400, "bad Content-Length")
+            n = self._content_length()
             if n > MAX_BODY:
                 raise HttpError(413, "body too large")
+            data = self.rfile.read(n)
+            self._body_read = True
             try:
-                body = json.loads(self.rfile.read(n) or b"{}")
-            except (json.JSONDecodeError, UnicodeDecodeError):
+                body = json.loads(data or b"{}", parse_constant=_no_constants)
+            except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
                 raise HttpError(400, "invalid JSON")
             if not isinstance(body, dict):
                 raise HttpError(400, "body must be a JSON object")
             return body
 
+        def _content_length(self):
+            raw = self.headers.get("Content-Length") or "0"
+            if not raw.isdigit():  # also refuses "-1": rfile.read(-1) would read to EOF, past MAX_BODY
+                raise HttpError(400, "bad Content-Length")
+            return int(raw)
+
         def _dispatch(self, routes):
+            self._body_read = False
             try:
+                # Chunked bodies are not parsed by http.server; left in the socket they would be
+                # read as the next request on this keep-alive connection (request desync).
+                if self.headers.get("Transfer-Encoding"):
+                    raise HttpError(400, "Transfer-Encoding is not supported; send Content-Length")
                 self._check_host()
                 path = urlsplit(self.path).path
                 fn = routes.get(path)
@@ -106,6 +125,10 @@ def make_handler(service: Service):
                 self._error(400, str(e))
             except Exception as e:  # engine/bridge failures: report to the caller
                 self._error(500, str(e))
+            finally:
+                # A body this route did not read must not be parsed as the next request.
+                if not self._body_read and self.headers.get("Content-Length", "0") not in ("", "0"):
+                    self.close_connection = True
 
         def _static(self, path):
             if self.command not in ("GET", "HEAD"):
@@ -148,9 +171,9 @@ def make_handler(service: Service):
     return Handler
 
 
-def serve(service: Service, port=8765, host="127.0.0.1"):
+def serve(service: Service, port=8765, host="127.0.0.1", timeout=REQUEST_TIMEOUT):
     if host not in ("127.0.0.1", "::1", "localhost"):
         raise ValueError("Quencher only binds to loopback")
-    server = ThreadingHTTPServer((host, port), make_handler(service))
+    server = ThreadingHTTPServer((host, port), make_handler(service, timeout))
     server.daemon_threads = True
     return server

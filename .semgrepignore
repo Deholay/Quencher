@@ -1,0 +1,7 @@
+# Semgrep: scan everything we wrote, including tests/ (the default ignore list skips tests).
+# Only build output, runtime output and test audio are excluded.
+rt-audio/build/
+var/
+data/
+node_modules/
+docs/reports/

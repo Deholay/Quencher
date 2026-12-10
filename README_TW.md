@@ -99,6 +99,15 @@ python3 -m unittest discover -s tests
 
 測試使用假系統，不需要 rt-audio 或音訊裝置。
 
+沒有真實錄音時，`python3 scripts/make_synthetic_data.py` 會在 `data/p2` 與 `data/p3` 產生合成輸入，讓離線 A/B 可以運作。瀏覽器相容性測試見 [tests/browser/](tests/browser/README_TW.md)；rt-audio 自身的測試以 `make -C rt-audio test` 執行。
+
 ## 第三方套件
 
 見 [THIRD_PARTY_TW.md](THIRD_PARTY_TW.md)。
+
+## 報告
+
+| 報告 | 內容 |
+|---|---|
+| [瀏覽器相容性測試](docs/reports/BROWSER_TEST_TW.md) | Chrome、Firefox、Safari 引擎（WebKit）、Edge，於 1280×800、768×1024、375×812；附截圖。重跑方式：[tests/browser/README_TW.md](tests/browser/README_TW.md) |
+| [安全掃描](docs/reports/SECURITY_SCAN_TW.md) | Bandit、Semgrep、pip-audit、Gitleaks、Cppcheck、OWASP ZAP；發現項目、修正與理由；原始輸出 |

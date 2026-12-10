@@ -99,6 +99,15 @@ python3 -m unittest discover -s tests
 
 The tests use a fake system and need neither rt-audio nor an audio device.
 
+Without the real recordings, `python3 scripts/make_synthetic_data.py` writes synthetic inputs to `data/p2` and `data/p3` so offline A/B works. The browser compatibility test is in [tests/browser/](tests/browser/README.md); rt-audio's own tests run with `make -C rt-audio test`.
+
 ## Third-party components
 
 See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Reports
+
+| Report | Contents |
+|---|---|
+| [Browser compatibility test](docs/reports/BROWSER_TEST.md) | Chrome, Firefox, Safari engine (WebKit), Edge at 1280×800, 768×1024, 375×812; screenshots. Rerun: [tests/browser/README.md](tests/browser/README.md) |
+| [Security scan](docs/reports/SECURITY_SCAN.md) | Bandit, Semgrep, pip-audit, Gitleaks, Cppcheck, OWASP ZAP; findings, fixes and rationale; raw outputs |

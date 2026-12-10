@@ -1,0 +1,47 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Quencher REST API v1",
+    "version": "0.1.0",
+    "description": "Machine-readable form of docs/API.md, used to drive the OWASP ZAP API scan (docs/reports/SECURITY_SCAN.md)."
+  },
+  "servers": [{"url": "http://127.0.0.1:8765/api/v1"}],
+  "paths": {
+    "/info": {"get": {"responses": {"200": {"description": "name, version, sample rate"}}}},
+    "/systems": {"get": {"responses": {"200": {"description": "systems, releases, sources, live params"}}}},
+    "/devices": {"get": {"responses": {"200": {"description": "audio devices"}, "500": {"description": "no live engine"}}}},
+    "/live": {"get": {"responses": {"200": {"description": "live status"}}}},
+    "/offline": {
+      "post": {
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object",
+          "properties": {
+            "system": {"type": "string", "example": "p3"},
+            "source": {"type": "string", "example": "synthetic_sparse_clicks"},
+            "releases": {"type": "array", "items": {"type": "string"}, "example": ["passthrough", "kcs-v23-ce6237c12"]}
+          }
+        }}}},
+        "responses": {"200": {"description": "rendered tracks"}, "400": {"description": "bad input"}}
+      }
+    },
+    "/live/start": {
+      "post": {
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object",
+          "properties": {
+            "system": {"type": "string", "example": "p3"},
+            "release": {"type": "string", "example": "passthrough"},
+            "params": {"type": "object", "properties": {"seconds": {"type": "number", "example": 1}}}
+          }
+        }}}},
+        "responses": {"200": {"description": "live status"}, "400": {"description": "bad input"}, "500": {"description": "engine failure"}}
+      }
+    },
+    "/live/stop": {
+      "post": {
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}},
+        "responses": {"200": {"description": "live status"}}
+      }
+    }
+  }
+}

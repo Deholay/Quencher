@@ -1,0 +1,127 @@
+.FF.F----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 52446)
+Traceback (most recent call last):
+  File "/home/user/Quencher/quencher/api.py", line 101, in _dispatch
+    self._send(200, fn())
+                    ~~^^
+  File "/home/user/Quencher/quencher/api.py", line 135, in <lambda>
+    return lambda: fn(**self._json_body())
+                   ~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Quencher/quencher/api.py", line 139, in <lambda>
+    service.offline(system, source, releases)),
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Quencher/quencher/service.py", line 52, in offline
+    s = self.system(system)
+  File "/home/user/Quencher/quencher/service.py", line 40, in system
+    raise ValueError(f"system must be one of {list(self._systems)}")
+ValueError: system must be one of ['fx']
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/http/server.py", line 451, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/http/server.py", line 439, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/user/Quencher/quencher/api.py", line 137, in do_POST
+    self._dispatch({
+    ~~~~~~~~~~~~~~^^
+        "/api/v1/offline": body_call(lambda system=None, source=None, releases=None:
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        "/api/v1/live/stop": lambda: (self._json_body(), service.live_stop())[1],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "/home/user/Quencher/quencher/api.py", line 106, in _dispatch
+    self._error(400, str(e))
+    ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/user/Quencher/quencher/api.py", line 64, in _error
+    self._send(code, {"error": {"code": code, "message": message}})
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Quencher/quencher/api.py", line 61, in _send
+    self.wfile.write(data)
+    ~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+F...F..E.....F.
+======================================================================
+ERROR: test_idle_connection_is_closed (test_core.IdleTimeoutTest.test_idle_connection_is_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 280, in test_idle_connection_is_closed
+    server = serve(svc, 0, timeout=0.5)
+TypeError: serve() got an unexpected keyword argument 'timeout'
+
+======================================================================
+FAIL: test_chunked_body_refused (test_core.ApiTest.test_chunked_body_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 252, in test_chunked_body_refused
+    self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:80])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : b'HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:16 GMT\r\nContent-'
+
+======================================================================
+FAIL: test_deep_json_is_400 (test_core.ApiTest.test_deep_json_is_400)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 274, in test_deep_json_is_400
+    self.assertIn(code, (400, 413))
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+AssertionError: 500 not found in (400, 413)
+
+======================================================================
+FAIL: test_negative_content_length_refused (test_core.ApiTest.test_negative_content_length_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 244, in test_negative_content_length_refused
+    self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:80])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : b'<timeout>'
+
+======================================================================
+FAIL: test_non_finite_numbers_refused (test_core.ApiTest.test_non_finite_numbers_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 266, in test_non_finite_numbers_refused
+    self.assertTrue(out.startswith(b"HTTP/1.1 400"), (literal, out[:120]))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : (b'NaN', b'HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:26 GMT\r\nContent-Type: application/json; charset=utf-8\r\nC')
+
+======================================================================
+FAIL: test_unread_body_closes_connection (test_core.ApiTest.test_unread_body_closes_connection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 259, in test_unread_body_closes_connection
+    self.assertEqual(out.count(b"HTTP/1.1 "), 1, out)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1 : b'HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:31 GMT\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 62\r\nContent-Security-Policy: default-src \'none\'; script-src \'self\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\nPermissions-Policy: camera=(), microphone=(), geolocation=()\r\nCache-Control: no-store\r\n\r\n{"name": "quencher", "version": "0.1.0", "sample_rate": 48000}HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:31 GMT\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 259\r\nContent-Security-Policy: default-src \'none\'; script-src \'self\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\nPermissions-Policy: camera=(), microphone=(), geolocation=()\r\nCache-Control: no-store\r\n\r\n{"running": true, "exit_code": null, "meta": {"system": "fx", "release": "v1", "params": {"seconds": NaN}}, "stats": {"callbacks": 100, "fallback_frames": 1, "processed_frames": 3, "fallback_pct": 25.0, "t": 4.98}, "log": ["opening device"], "elapsed_s": 5.0}<timeout>'
+
+======================================================================
+FAIL: test_param_coerce_rejects_non_finite_and_bool (test_core.ServiceTest.test_param_coerce_rejects_non_finite_and_bool)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Quencher/tests/test_core.py", line 114, in test_param_coerce_rejects_non_finite_and_bool
+    with self.assertRaises(ValueError, msg=(p.key, bad)):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised : ('seconds', nan)
+
+----------------------------------------------------------------------
+Ran 20 tests in 20.770s
+
+FAILED (failures=6, errors=1)

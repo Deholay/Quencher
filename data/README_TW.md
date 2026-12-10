@@ -10,3 +10,5 @@
 | `data/p3/` | KCS demo 案例：每個子資料夾含 `01_input_mix_48k.wav`，可選 `03_clean_reference_48k.wav` | `QUENCHER_P3_SOURCES` |
 
 可以是實體資料夾或符號連結。
+
+沒有真實錄音時，`python3 scripts/make_synthetic_data.py` 會在此產生合成測試訊號（P2 為類語音的音調片段，P3 為帶有類鍵盤敲擊聲的音調底）。它們只用來驗證處理流程，不代表實際音質表現。

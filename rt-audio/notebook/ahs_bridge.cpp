@@ -221,7 +221,7 @@ int latency(char** a) {
 int resampler() {
     live::FixedResampler down(48000, 16000), upr(16000, 48000);
     const long total = 48000, at = 24000;
-    std::vector<float> in(total, 0.0F), mid, out;
+    std::vector<float> in(total, 0.0F), out;
     in[at] = 0.5F;
     for (long s = 0; s < total; s += 192) {
         std::array<float, 64> m{}; spx_uint32_t ni = 192, no = 64;

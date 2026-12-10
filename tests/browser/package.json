@@ -1,0 +1,11 @@
+{
+  "name": "quencher-browser-tests",
+  "private": true,
+  "description": "Browser compatibility + responsive test for the Quencher console (docs/reports/BROWSER_TEST.md)",
+  "scripts": {
+    "test": "node compat.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

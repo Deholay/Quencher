@@ -6,6 +6,8 @@
 import http.client
 import io
 import json
+import math
+import socket
 import sys
 import tempfile
 import threading
@@ -104,6 +106,16 @@ class ServiceTest(unittest.TestCase):
     def test_output_file_rejects_traversal(self):
         for name in ("../x.wav", "a/b.wav", "x.f32", "", ".."):
             self.assertIsNone(self.svc.output_file(name))
+
+    def test_param_coerce_rejects_non_finite_and_bool(self):  # Q-3
+        f, i = Param("seconds", "s", "float", 1, 10), Param("frames", "f", "int", 1, 128)
+        for p in (f, i):
+            for bad in (math.nan, math.inf, -math.inf, "nan", "inf", True, 1e400):
+                with self.assertRaises(ValueError, msg=(p.key, bad)):
+                    p.coerce(bad)
+        self.assertEqual((f.coerce("2.5"), i.coerce(64), i.coerce(64.0)), (2.5, 64, 64))
+        with self.assertRaises(ValueError):
+            i.coerce(1.5)
 
     def test_live_params(self):
         for bad in ({"frames": 129}, {"frames": 1.5}, {"seconds": 0}, {"bogus": 1}, {"frames": "x"}):
@@ -208,6 +220,75 @@ class ApiTest(unittest.TestCase):
         r = c.getresponse()
         self.assertEqual(r.status, 413)
         c.close()
+
+    # --- security regressions (docs/reports/SECURITY_SCAN.md, Q-1 .. Q-4) ----------------
+    def raw(self, data, timeout=5):
+        """Send raw bytes, return everything the server sends until it closes or times out."""
+        s = socket.create_connection(("127.0.0.1", self.port), timeout=timeout)
+        s.sendall(data)
+        out = b""
+        try:
+            while chunk := s.recv(65536):
+                out += chunk
+        except socket.timeout:
+            out += b"<timeout>"
+        s.close()
+        return out
+
+    def head(self, method, path, extra=b""):
+        return f"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n".encode() + extra
+
+    def test_negative_content_length_refused(self):  # Q-1: read(-1) would bypass MAX_BODY
+        out = self.raw(self.head("POST", "/api/v1/offline", b"Content-Type: application/json\r\n"
+                                 b"Content-Length: -1\r\n\r\n{}"))
+        self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:80])
+        self.assertNotIn(b"<timeout>", out)
+
+    def test_chunked_body_refused(self):  # Q-2: unparsed chunked body would be read as a new request
+        smuggled = b"GET /api/v1/info HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n\r\n" % self.port
+        body = b"%x\r\n%s\r\n0\r\n\r\n" % (len(smuggled), smuggled)
+        out = self.raw(self.head("POST", "/api/v1/live/stop", b"Content-Type: application/json\r\n"
+                                 b"Transfer-Encoding: chunked\r\n\r\n") + body)
+        self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:80])
+        self.assertEqual(out.count(b"HTTP/1.1 "), 1, out)
+
+    def test_unread_body_closes_connection(self):  # Q-2: a GET body must not become a second request
+        smuggled = b"GET /api/v1/live HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n\r\n" % self.port
+        out = self.raw(self.head("GET", "/api/v1/info", b"Content-Length: %d\r\n\r\n" % len(smuggled)) + smuggled)
+        self.assertTrue(out.startswith(b"HTTP/1.1 200"), out[:80])
+        self.assertEqual(out.count(b"HTTP/1.1 "), 1, out)
+
+    def test_non_finite_numbers_refused(self):  # Q-3: NaN passes every range check
+        for literal in (b"NaN", b"Infinity", b"-Infinity"):
+            body = b'{"system": "fx", "release": "v1", "params": {"seconds": %s}}' % literal
+            out = self.raw(self.head("POST", "/api/v1/live/start", b"Content-Type: application/json\r\n"
+                                     b"Content-Length: %d\r\n\r\n" % len(body)) + body)
+            self.assertTrue(out.startswith(b"HTTP/1.1 400"), (literal, out[:120]))
+        self.assertFalse(self.svc.live_status()["running"])
+
+    def test_deep_json_is_400(self):
+        body = b"[" * 30000 + b"]" * 30000
+        out = self.raw(self.head("POST", "/api/v1/live/stop", b"Content-Type: application/json\r\n"
+                                 b"Content-Length: %d\r\n\r\n" % len(body)) + body)
+        code = int(out[9:12])
+        self.assertIn(code, (400, 413))
+
+
+class IdleTimeoutTest(unittest.TestCase):  # Q-4: a silent client must not hold a thread forever
+    def test_idle_connection_is_closed(self):
+        svc = Service({"fx": Fake()}, Path(tempfile.mkdtemp()))
+        server = serve(svc, 0, timeout=0.5)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            s = socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=5)
+            s.sendall(b"GET /api/v1/info HTTP/1.1\r\n")  # never finishes the headers
+            t = time.monotonic()
+            self.assertEqual(s.recv(100), b"")
+            self.assertLess(time.monotonic() - t, 4)
+            s.close()
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 class CliTest(unittest.TestCase):

@@ -90,9 +90,19 @@ public:
     }
 
     // Copying compatibility APIs. No allocation or system calls.
+    // GCC 13 reports a false -Wstringop-overflow here when T is large: it loses
+    // track that `w & (Capacity - 1)` always indexes slots_. Clang and GCC 12/14
+    // do not warn. Silenced for this copy only, on GCC only.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
     [[nodiscard]] bool try_push(const T& message) noexcept {
         return try_write([&message](T& slot) noexcept { slot = message; });
     }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
     [[nodiscard]] bool try_pop(T& output) noexcept {
         return try_read([&output](const T& slot) noexcept { output = slot; });

@@ -11,6 +11,9 @@ Base URL `http://127.0.0.1:8765/api/v1`. JSON in, JSON out (UTF-8). Loopback onl
 | `Host` must be `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (DNS-rebinding guard) | 421 |
 | POST: `Origin`, if sent, must be one of the hosts above (cross-site guard) | 403 |
 | POST: `Content-Type: application/json`, body a JSON object ≤ 64 KiB | 415 / 413 / 400 |
+| `Content-Length` must be a non-negative integer; `Transfer-Encoding` (chunked) is not supported | 400 |
+| JSON `NaN` / `Infinity`, booleans or non-finite numbers as params | 400 |
+| A request body the route does not read closes the connection; a client silent for 30 s mid-request is disconnected | – |
 | Unknown body fields, bad values | 400 |
 | Engine or build failure | 500 |
 

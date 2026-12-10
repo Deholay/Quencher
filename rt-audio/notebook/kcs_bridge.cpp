@@ -267,7 +267,7 @@ int comm(char** a) {
     cb_start[blocks] = clk::now();
     worker.stop();
     worker.rethrow_if_failed();
-    std::vector<double> transit, work, wait, round, over;
+    std::vector<double> transit, work, wait, round;
     std::size_t late = 0;
     for (std::size_t m = 0; m < blocks; ++m) {
         if (timed.enter[m] == clk::time_point{}) continue;
