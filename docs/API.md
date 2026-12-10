@@ -1,0 +1,77 @@
+# Quencher REST API v1
+
+Base URL `http://127.0.0.1:8765/api/v1`. JSON in, JSON out (UTF-8). Loopback only.
+
+## Request rules
+
+| Rule | Refusal |
+|---|---|
+| `Host` must be `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (DNS-rebinding guard) | 421 |
+| POST: `Origin`, if sent, must be one of the hosts above (cross-site guard) | 403 |
+| POST: `Content-Type: application/json`, body a JSON object ≤ 64 KiB | 415 / 413 / 400 |
+| Unknown body fields, bad values | 400 |
+| Engine or build failure | 500 |
+
+Errors: `{"error": {"code": 400, "message": "..."}}`.
+
+## Endpoints
+
+### `GET /info`
+`{"name": "quencher", "version": "0.1.0", "sample_rate": 48000}`
+
+### `GET /systems`
+What each system offers; the web UI and the CLI are built from this.
+
+```json
+[{
+  "id": "p3", "title": "P3 按鍵噪音", "description": "...",
+  "releases": ["passthrough", "kcs-v23-ce6237c12"],
+  "sources": ["snr0_sparse_in_gap_t1", "..."],
+  "live_ready": true,
+  "live_params": {
+    "kcs-v23-ce6237c12": [
+      {"key": "input", "label": "輸入裝置", "kind": "device_in", "lo": 0, "hi": 255},
+      {"key": "seconds", "label": "秒數", "kind": "float", "lo": 1, "hi": 3600, "default": 60, "step": 1},
+      {"key": "frames", "label": "frames/callback", "kind": "int", "lo": 1, "hi": 128, "step": 1}
+    ]
+  },
+  "metrics": [{"key": "fallback_pct", "label": "備援比例", "tone": "warn", "unit": "%", "rate": false}]
+}]
+```
+
+- `kind`: `device_in` | `device_out` (a device `index` from `/devices`) | `int` | `float`.
+- A param without `default` is left to the engine when omitted.
+- `metrics.tone`: `good` always green; `warn`/`bad` coloured when the value is > 0. `rate`: show per-second change.
+
+### `GET /devices`
+`[{"index": 1, "name": "MacBook Air Microphone", "host_api": "Core Audio", "inputs": 1, "outputs": 0, "rate": 48000.0, "default_input": true, "default_output": false}]`
+
+### `POST /offline`
+Request `{"system": "p3", "source": "snr0_sparse_in_gap_t1", "releases": ["passthrough", "kcs-v23-ce6237c12"]}`
+
+Response:
+```json
+{"system": "p3", "source": "...", "note": "hop 32 frames ...", "marker_s": null,
+ "tracks": [{"key": "input", "label": "輸入（含按鍵噪音）", "file": "p3_input.wav",
+             "url": "/files/p3_input.wav?v=1765...", "seconds": 6.0,
+             "envelope_db": [-62.1, ...], "envelope_ms": 20, "stats": {"triggers": 4}}]}
+```
+Runs are serialized; each run overwrites the previous WAVs of that system. `url` serves a 16-bit 48 kHz mono WAV.
+
+### `GET /live`
+```json
+{"running": true, "exit_code": null, "elapsed_s": 3.4,
+ "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"seconds": 60}},
+ "stats": {"callbacks": 5120, "processed_frames": 163840, "fallback_frames": 0, "fallback_pct": 0.0, "t": 3.25},
+ "log": ["engine output lines that are not stats"]}
+```
+
+### `POST /live/start`
+`{"system": "p2", "release": "v7-c0291dd1e", "params": {"input": 1, "output": 2, "seconds": 30, "gain": 0.1}}` → same shape as `GET /live`. One live run at a time (500 if one is running).
+
+### `POST /live/stop`
+Body `{}`. Sends SIGINT; the engine prints final stats and exits. Returns the `GET /live` shape.
+
+## Non-API paths
+
+`/` `/app.js` `/app.css` `/icon.svg` (web UI) and `/files/<name>.wav` (offline output). Every response carries a strict CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
