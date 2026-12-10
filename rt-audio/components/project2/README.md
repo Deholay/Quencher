@@ -1,16 +1,18 @@
-# Project 2 元件
+<center> <a href="README.md">ENG</a> / <a href="README_TW.md">zhTW</a> </center>
 
-此目錄可獨立複製、建置，或用 CMake `add_subdirectory()` 加入其他應用程式。
-核心提供同步音訊 callback、分析 SPSC、參數 SPSC，以及可選的背景分析 worker。
-預設 processor 只做音訊直通；IIR、smoother 與偵測演算法透過介面接入。
+# Project 2 component
 
-## 建置與接入
+This directory can be copied and built on its own, or added to another application with CMake `add_subdirectory()`.
+The core provides a synchronous audio callback, an analysis SPSC, a parameter SPSC and an optional background analysis worker.
+The default processor only passes audio through; IIR, smoother and detection algorithms plug in through interfaces.
 
-只需要 C++20、GCC／Clang、CMake 3.20+ 和系統執行緒函式庫。
-本地 SPSC 使用 GCC／Clang atomic builtins，要求原生 lock-free 64-bit atomics。
-核心不需要 PortAudio、pkg-config、Python 或 quant-architect checkout。
+## Build and integration
 
-從本目錄執行：
+Only C++20, GCC/Clang, CMake 3.20+ and the system thread library are needed.
+The local SPSC uses GCC/Clang atomic builtins and requires native lock-free 64-bit atomics.
+The core does not need PortAudio, pkg-config, Python or a quant-architect checkout.
+
+From this directory:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -18,7 +20,7 @@ cmake --build build -j2
 ctest --test-dir build --output-on-failure
 ```
 
-在其他 CMake 專案使用（呼叫端已宣告 `project(... LANGUAGES CXX)`）：
+From another CMake project (the caller has declared `project(... LANGUAGES CXX)`):
 
 ```cmake
 add_subdirectory(path/to/project2 project2-build)
@@ -26,24 +28,24 @@ add_executable(my_audio_app main.cpp)
 target_link_libraries(my_audio_app PRIVATE rt_audio::project2)
 ```
 
-應用程式可繼續使用 `#include <rt_audio/project2.hpp>`，或依元件職責引入個別 header。
-核心 CMake target 會傳遞 include 目錄、C++20 和 Threads 相依性。
-獨立建置預設包含測試；作為子目錄時遵循呼叫專案的 `BUILD_TESTING`。
+Applications can keep using `#include <rt_audio/project2.hpp>` or include individual headers by responsibility.
+The core CMake target propagates its include directory, C++20 and the Threads dependency.
+A standalone build includes the tests by default; as a subdirectory it follows the caller's `BUILD_TESTING`.
 
-## 介面與依賴方向
+## Interfaces and dependency direction
 
-| Header（位於 `include/rt_audio/project2/`） | 責任 |
+| Header (in `include/rt_audio/project2/`) | Responsibility |
 |---|---|
-| `types.hpp` | StreamConfig、音訊區塊、參數快照、時間及統計 |
-| `processor.hpp` | RealtimeProcessor 與 PassthroughProcessor |
-| `analysis.hpp` | AnalysisHandler、NoopAnalysisHandler、ParameterSink |
-| `engine.hpp` | Project2 callback 與本地 SPSC 管線 |
-| `worker.hpp` | AnalysisWorker 啟停及例外傳遞 |
-| `portaudio_device.hpp` | 可選的 PortAudioDevice；公開 header 不需要 PortAudio header |
-| `detail/spsc_ring.hpp` | 複製進來的固定容量 SPSC，屬於元件內部實作 |
+| `types.hpp` | StreamConfig, audio blocks, parameter snapshots, timing and statistics |
+| `processor.hpp` | RealtimeProcessor and PassthroughProcessor |
+| `analysis.hpp` | AnalysisHandler, NoopAnalysisHandler, ParameterSink |
+| `engine.hpp` | Project2 callback and the local SPSC pipeline |
+| `worker.hpp` | AnalysisWorker start/stop and exception propagation |
+| `portaudio_device.hpp` | Optional PortAudioDevice; the public header does not need PortAudio headers |
+| `detail/spsc_ring.hpp` | Copied fixed-capacity SPSC, internal to the component |
 
-`types.hpp` 是共用格式；processor 與 analysis 介面依賴這些格式；engine 組合 DSP 和 queue；
-worker 驅動分析介面；裝置 adapter 呼叫 engine。核心沒有對裝置 backend 的依賴。
+`types.hpp` is the shared format; the processor and analysis interfaces depend on it; the engine combines DSP and queues;
+the worker drives the analysis interface; the device adapter calls the engine. The core has no dependency on device backends.
 
 ```text
 mic -> PortAudioDevice -> Project2::process_callback -> RealtimeProcessor -> speaker
@@ -55,13 +57,13 @@ mic -> PortAudioDevice -> Project2::process_callback -> RealtimeProcessor -> spe
                                   AnalysisHandler
 ```
 
-所有物件在開始串流前建構。即時端只能由一個 audio callback 呼叫；分析 queue 只有
-一個 consumer，參數 queue 只有一個 producer。音訊 callback 不等待分析執行緒。
+All objects are constructed before streaming starts. The real-time side may be called by one audio callback only; the analysis queue has
+one consumer and the parameter queue one producer. The audio callback never waits for the analysis thread.
 
-## 可選裝置元件
+## Optional device component
 
-`RT_AUDIO_PROJECT2_WITH_PORTAUDIO=ON` 會增加 `rt_audio::project2_portaudio` target，
-需要 pkg-config 能找到 PortAudio。它會自動連結核心 target；純核心預設不啟用此選項。
+`RT_AUDIO_PROJECT2_WITH_PORTAUDIO=ON` adds the `rt_audio::project2_portaudio` target,
+which needs pkg-config to find PortAudio. It links the core target automatically; a core-only build leaves this option off.
 
 ```cmake
 set(RT_AUDIO_PROJECT2_WITH_PORTAUDIO ON)
@@ -69,26 +71,26 @@ add_subdirectory(path/to/project2 project2-build)
 target_link_libraries(my_audio_app PRIVATE rt_audio::project2_portaudio)
 ```
 
-`PortAudioDevice` 的 constructor 開啟串流但不開始錄放；`start()`／`stop()` 控制串流，
-`list_devices()` 回傳擁有自身資料的裝置列表，`info()` 提供格式與延遲資訊。
-實作透過 PImpl 隱藏 PortAudio API。裝置必須在 engine 之後建構、在 engine 之前解構。
-先停止裝置 callback，再停止 worker；所有裝置生命週期操作由 control thread 執行。
+The `PortAudioDevice` constructor opens the stream without starting recording/playback; `start()` / `stop()` control the stream,
+`list_devices()` returns a device list that owns its data, and `info()` gives format and latency information.
+The implementation hides the PortAudio API behind PImpl. The device must be constructed after the engine and destroyed before it.
+Stop the device callback first, then the worker; all device lifetime operations happen on the control thread.
 
-## 本地 SPSC 來源
+## Local SPSC source
 
-`detail/spsc_ring.hpp` 複製自 `quant-architect/include/quant/ipc/spsc_ring.hpp`，
-來源 commit 為 `cedae9ed27577a96c225eacc49f2e7f103cbecb2`。僅修改 namespace 與平台說明，
-保留固定容量、單 producer／consumer、acquire／release、滿／空立即回傳的既有邏輯。
-這是原始碼副本，不是 symlink、submodule 或外部 include path。
+`detail/spsc_ring.hpp` is copied from `quant-architect/include/quant/ipc/spsc_ring.hpp`,
+source commit `cedae9ed27577a96c225eacc49f2e7f103cbecb2`. Only the namespace and platform notes were changed;
+the fixed capacity, single producer/consumer, acquire/release and immediate return on full/empty are kept as they were.
+It is a source copy, not a symlink, submodule or external include path.
 
-## 行為契約
+## Behaviour contract
 
-- 音訊格式為 interleaved float32，1–2 聲道，每次 1–2048 frames。
-- `process_callback` 直接產生音訊；分析 queue 滿只丟棄分析副本。
-- DSP 的 `prepare()` 在啟動前配置狀態；`process()` 與 `apply_parameters()` 必須即時安全。
-- 每個 block 最多讀取 4 個完整參數快照，套用其中最新的一個；queue 空則保留既有 DSP 狀態。
-- `ParameterSnapshot` 暴露頻率、頻寬、抑制深度、bypass 與 transition time；具體效果由 DSP 實作。
-- 使用 `AnalysisWorker` 時不要另外讀取 analysis queue，也不要從 UI 並行寫入 parameter queue。
-- Frame／buffer／參數的精確範圍及引用生命週期記載於各公開 header。
+- Audio is interleaved float32, 1–2 channels, 1–2048 frames per call.
+- `process_callback` produces audio directly; when the analysis queue is full only the analysis copy is dropped.
+- The DSP's `prepare()` allocates state before start; `process()` and `apply_parameters()` must be real-time safe.
+- Each block reads at most 4 full parameter snapshots and applies the newest; when the queue is empty the existing DSP state is kept.
+- `ParameterSnapshot` exposes frequency, bandwidth, suppression depth, bypass and transition time; the DSP implementation decides the actual effect.
+- When using `AnalysisWorker`, do not read the analysis queue elsewhere, and do not write the parameter queue concurrently from a UI.
+- Exact frame / buffer / parameter ranges and reference lifetimes are documented in each public header.
 
-裝置程式與模擬器保留在 repository 根目錄的 `apps/`；完整操作說明見根目錄 README。
+Device programs and simulators stay in `apps/` at the repository root; full usage is in the root README.

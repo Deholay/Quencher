@@ -1,3 +1,5 @@
+<center> <a href="API.md">ENG</a> / <a href="API_TW.md">zhTW</a> </center>
+
 # Quencher REST API v1
 
 Base URL `http://127.0.0.1:8765/api/v1`. JSON in, JSON out (UTF-8). Loopback only.

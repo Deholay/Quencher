@@ -1,102 +1,104 @@
+<center> <a href="README.md">ENG</a> / <a href="README_TW.md">zhTW</a> </center>
+
 # Quencher
 
-即時音訊處理系統（rt-audio，C++）與它的本機控制台（網頁、REST API、CLI）。
-目前接上兩個系統：**P2 嘯叫抑制**（AHS）與 **P3 按鍵噪音抑制**（KCS）。
+A real-time audio processing system (rt-audio, C++) and its local console (web UI, REST API, CLI).
+Two systems are connected: **P2 howling suppression** (AHS) and **P3 key-click suppression** (KCS).
 
-## 目錄與負責範圍
+## Layout and ownership
 
-| 路徑 | 內容 | 負責 |
+| Path | Contents | Owner |
 |---|---|---|
-| `rt-audio/components/`、`rt-audio/apps/`、`rt-audio/notebook/*_bridge.cpp` | 即時系統：engine、worker、SPSC、裝置、優先權、bridge | 系統 |
-| `quencher/`、`web/`、`tests/` | 服務層、REST API、網頁、CLI | 系統 |
-| `docs/` | 接入規範、API、接口文件 | 系統 |
-| `rt-audio/release/ahs/`、`rt-audio/release/kcs/` | 演算法 release（各自的 `upstream/` 原樣保留） | 演算法提供者 |
-| `data/` | 測試音檔（不進 git，見 `data/README.md`） | — |
+| `rt-audio/components/`, `rt-audio/apps/`, `rt-audio/notebook/*_bridge.cpp` | Real-time system: engine, worker, SPSC queues, devices, priorities, bridges | System |
+| `quencher/`, `web/`, `tests/` | Service layer, REST API, web UI, CLI | System |
+| `docs/` | Integration spec, API, interface docs | System |
+| `rt-audio/release/ahs/`, `rt-audio/release/kcs/` | Algorithm releases (each keeps its `upstream/` verbatim) | Algorithm provider |
+| `data/` | Test audio (not in git, see `data/README.md`) | — |
 
-**演算法怎麼接進系統：[docs/INTEGRATION_SPEC.md](docs/INTEGRATION_SPEC.md)**（執行緒分工、callback／worker 規則、優先權、運算預算、驗收清單）。
+**How algorithms plug into the system: [docs/INTEGRATION_SPEC.md](docs/INTEGRATION_SPEC.md)** (thread split, callback/worker rules, priorities, compute budgets, acceptance checklist).
 
-`rt-audio/` 以 git subtree 併入，保留原 repo 歷史。
+`rt-audio/` is merged as a git subtree; its original history is kept.
 
-## 控制台架構
+## Console architecture
 
 ```
 web/ (HTML/CSS/JS)     quencher/cli.py
         │ HTTP /api/v1        │
         ▼                     ▼
-  quencher/api.py  ──►  quencher/service.py      驗證、離線執行、即時程序管理
-                              │  System 接口（quencher/systems/base.py）
+  quencher/api.py  ──►  quencher/service.py      validation, offline runs, live process
+                              │  System interface (quencher/systems/base.py)
                               ▼
-                     quencher/systems/rtaudio.py  P2 / P3 轉接：路徑、建置、C++ 命令列
+                     quencher/systems/rtaudio.py  P2 / P3 adapter: paths, builds, C++ CLIs
                               │
                               ▼
-                 rt-audio（C++ 引擎 + release/ahs、release/kcs 演算法）
+                 rt-audio (C++ engines + release/ahs, release/kcs algorithms)
 ```
 
-- 前端只認 `/api/v1`，系統清單、版本、可調參數、統計卡片全部由 `GET /api/v1/systems` 決定，前端程式裡沒有寫死任何 P2/P3 細節。
-- 新增系統或演算法的方式見 [docs/ALGORITHM_INTERFACE.md](docs/ALGORITHM_INTERFACE.md)。
-- API 規格見 [docs/API.md](docs/API.md)。
+- The web UI only knows `/api/v1`. Systems, releases, adjustable parameters and stat cards all come from `GET /api/v1/systems`; nothing about P2/P3 is hard-coded in the frontend.
+- Adding a system or an algorithm: [docs/ALGORITHM_INTERFACE.md](docs/ALGORITHM_INTERFACE.md).
+- API specification: [docs/API.md](docs/API.md).
 
-## 安裝
+## Install
 
-需求：macOS 或 Linux、C++20 編譯器、make、Python ≥ 3.10。
+Requirements: macOS or Linux, a C++20 compiler, make, Python ≥ 3.10.
 
 ```bash
 python3 -m pip install -r requirements.txt
-bash rt-audio/scripts/bootstrap_portaudio.sh    # 下載並建置 PortAudio 19.7.0（驗 SHA-256）
-make -C rt-audio component live                 # C++ 函式庫與即時程式
-make -C rt-audio test                           # C++ 測試（不開裝置）
+bash rt-audio/scripts/bootstrap_portaudio.sh    # download and build PortAudio 19.7.0 (SHA-256 checked)
+make -C rt-audio component live                 # C++ libraries and live apps
+make -C rt-audio test                           # C++ tests (no audio device)
 ```
 
-離線 bridge 會在第一次使用時自動編譯。
+The offline bridges are compiled automatically on first use.
 
-或安裝成指令 `quencher`：
+Or install the `quencher` command:
 
 ```bash
 python3 -m pip install -e .
 ```
 
-### 設定（環境變數，皆可省略）
+### Configuration (environment variables, all optional)
 
-| 變數 | 預設 | 用途 |
+| Variable | Default | Purpose |
 |---|---|---|
-| `QUENCHER_RT_AUDIO` | `rt-audio/` | rt-audio 位置 |
-| `QUENCHER_P2_SOURCES` | `data/p2` | P2 離線輸入 WAV |
-| `QUENCHER_P3_SOURCES` | `data/p3` | P3 demo 案例 |
-| `QUENCHER_OUT` | `var/out` | 輸出音檔與暫存檔 |
+| `QUENCHER_RT_AUDIO` | `rt-audio/` | rt-audio location |
+| `QUENCHER_P2_SOURCES` | `data/p2` | P2 offline input WAVs |
+| `QUENCHER_P3_SOURCES` | `data/p3` | P3 demo cases |
+| `QUENCHER_OUT` | `var/out` | Output audio and scratch files |
 
-## 啟動網頁
+## Start the web UI
 
 ```bash
 python3 -m quencher serve --open
 ```
 
-開啟 `http://127.0.0.1:8765`。伺服器只綁定本機 127.0.0.1，不對外開放。
+Open `http://127.0.0.1:8765`. The server binds to 127.0.0.1 only and is not reachable from the network.
 
-### 畫面操作
+### Using the screens
 
-- **上方切換**：P2 嘯叫抑制／P3 按鍵噪音；右上角切換深淺色。
-- **離線 A/B**：選來源與版本 → 執行。每個版本一條波形；點波形跳轉，`1`–`9` 切換版本並保留播放位置，`空白` 播放／暫停。P2 的紅線為迴路增益跳升的時間點。
-- **即時**：選版本、輸入／輸出裝置與參數 → 開始。卡片每 250 ms 更新引擎計數器；「引擎輸出」可展開看原始訊息。**請戴耳機**，用喇叭可能產生真的嘯叫。
+- **Top switch**: P2 howling / P3 key-click; the top-right button toggles light/dark.
+- **Offline A/B**: pick a source and releases → Run. One waveform per release; click a waveform to seek, `1`–`9` switch release keeping the play position, `Space` play/pause. On P2 the red line marks the loop-gain step.
+- **Live**: pick a release, input/output devices and parameters → Start. Cards refresh the engine counters every 250 ms; expand "Engine output" for raw messages. **Use headphones**: with speakers you may get real howling.
 
-## 命令列
+## Command line
 
 ```bash
-python3 -m quencher systems                 # 系統、版本、輸入案例、即時參數
-python3 -m quencher devices                 # 音訊裝置
+python3 -m quencher systems                 # systems, releases, input cases, live params
+python3 -m quencher devices                 # audio devices
 python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-v23-ce6237c12 --out ./ab
 python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 2 --seconds 30
 ```
 
-每個指令都有 `--json` 輸出，方便腳本串接；`quencher <指令> --help` 看完整參數。
+Every command supports `--json` for scripting; `quencher <command> --help` lists all options.
 
-## 測試
+## Tests
 
 ```bash
 python3 -m unittest discover -s tests
 ```
 
-測試使用假系統，不需要 rt-audio 或音訊裝置。
+The tests use a fake system and need neither rt-audio nor an audio device.
 
-## 第三方套件
+## Third-party components
 
-見 [THIRD_PARTY.md](THIRD_PARTY.md)。
+See [THIRD_PARTY.md](THIRD_PARTY.md).

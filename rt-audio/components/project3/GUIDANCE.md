@@ -1,8 +1,10 @@
-# Project 3 快速導覽
+<center> <a href="GUIDANCE.md">ENG</a> / <a href="GUIDANCE_TW.md">zhTW</a> </center>
 
-此元件的 worker 回傳處理後音訊；播放 callback 依 sample index 選擇結果或延遲原音。
+# Project 3 quick tour
 
-閱讀順序：
+In this component the worker returns processed audio; the playback callback picks the result or the delayed dry signal by sample index.
+
+Reading order:
 
 ```text
 types.hpp → processor.hpp → engine.hpp / engine.cpp → worker.hpp / worker.cpp
@@ -10,12 +12,12 @@ types.hpp → processor.hpp → engine.hpp / engine.cpp → worker.hpp / worker.
                             portaudio_device.hpp → apps/project3_live.cpp
 ```
 
-- `Engine`：音訊 callback 內先收音、重組固定 hop，再輸出固定延遲的樣本。
-- `AudioProcessor`：在背景取得輸入，累積自己的 STFT／模型視窗，透過 `OutputSink` 發布音訊。
-- `ProcessingWorker`：驅動處理器；例外不傳進音訊 callback。
-- `PortAudioDevice`：處理裝置生命週期，不負責 DSP。
-- `PassthroughProcessor`：接線用的直通實作，沒有按鍵噪音抑制演算法。
+- `Engine`: in the audio callback, captures input, regroups it into fixed hops, then outputs samples at a fixed delay.
+- `AudioProcessor`: receives input in the background, accumulates its own STFT/model window and publishes audio through `OutputSink`.
+- `ProcessingWorker`: drives the processor; exceptions never reach the audio callback.
+- `PortAudioDevice`: handles the device lifetime, no DSP.
+- `PassthroughProcessor`: pass-through implementation for wiring; no key-click suppression algorithm.
 
-核心規則：兩條 queue 各一個 producer／consumer；輸出保留原始 sample index；遲到不補播；
-callback 不等待 worker。先啟動 worker，再啟動 device；停止時先停 device，再 join worker。
-詳細介面、延遲公式與過載策略見 [README](README.md)。
+Core rules: each of the two queues has one producer and one consumer; output keeps the original sample index; late results are not played afterwards;
+the callback never waits for the worker. Start the worker, then the device; stop the device first, then join the worker.
+Interfaces, the latency formula and the overload policy are in the [README](README.md).

@@ -1,157 +1,159 @@
-# 算法接入系統規範（rt-audio）
+<center> <a href="INTEGRATION_SPEC.md">ENG</a> / <a href="INTEGRATION_SPEC_TW.md">zhTW</a> </center>
 
-版本 1.0 · 2026-12-10 · 適用 `rt-audio/`（P2 嘯叫抑制、P3 按鍵噪音抑制）
+# Algorithm integration spec (rt-audio)
 
-本文件規定演算法如何接進 rt-audio 即時系統：哪些工作放在哪條執行緒、可以做什麼、不可以做什麼、執行緒優先權怎麼設，以及交付時要附什麼證據。用語：**必須**＝違反即不收；**應**＝例外須書面說明；**可**＝選用。
+Version 1.0 · 2026-12-10 · Applies to `rt-audio/` (P2 howling suppression, P3 key-click suppression)
 
-## 1. 責任分界
+This document defines how algorithms plug into the rt-audio real-time system: which work runs on which thread, what is allowed and forbidden there, how thread priorities are set, and what evidence a delivery must include. Terms: **must** = a violation is not accepted; **should** = exceptions need a written justification; **may** = optional.
 
-| 項目 | 系統（rt-audio＋Quencher） | 演算法 |
+## 1. Responsibility split
+
+| Item | System (rt-audio + Quencher) | Algorithm |
 |---|---|---|
-| 音訊裝置開關、callback 觸發、取樣率／block 協商 | ✓ | |
-| 執行緒建立、啟停順序、優先權設定 | ✓ | |
-| SPSC queue、資料搬運、時間戳、丟棄與備援政策 | ✓ | |
-| 統計計數器、網頁／API／CLI | ✓ | |
-| 訊號處理正確性與音質指標 | | ✓ |
-| 遵守本文件第 3–5 節的執行緒規則與運算預算 | | ✓ |
-| 宣告延遲（`lookahead_frames`、群延遲）並提供量測 | | ✓ |
-| 依 release 規格打包（版本資料夾、`upstream/` 原樣、`PROVENANCE.md`） | | ✓ |
+| Opening/closing audio devices, firing callbacks, negotiating sample rate / block size | ✓ | |
+| Creating threads, start/stop order, priority settings | ✓ | |
+| SPSC queues, data transport, timestamps, drop and fallback policy | ✓ | |
+| Statistics counters, web UI / API / CLI | ✓ | |
+| Signal-processing correctness and audio-quality metrics | | ✓ |
+| Following the thread rules and compute budgets of sections 3–5 | | ✓ |
+| Declaring latency (`lookahead_frames`, group delay) and providing measurements | | ✓ |
+| Packaging per the release spec (version folder, verbatim `upstream/`, `PROVENANCE.md`) | | ✓ |
 
-判定原則：系統保證「callback 準時、資料按規格送達、演算法逾時時有備援」；演算法保證「在分配的執行緒與預算內完成，且只透過規定的介面輸出」。演算法違反第 3 節規則造成的爆音、卡頓或延遲，不屬於系統缺陷。
+Rule of judgement: the system guarantees "callbacks on time, data delivered per spec, a fallback when the algorithm is late"; the algorithm guarantees "it finishes within its assigned thread and budget, and outputs only through the defined interfaces". Clicks, dropouts or latency caused by an algorithm breaking section 3 are not system defects.
 
-## 2. 執行緒模型
+## 2. Thread model
 
-每個即時執行只有三種執行緒：
+A live run has exactly three kinds of threads:
 
-| 執行緒 | 建立者 | 優先權 | 用途 |
+| Thread | Created by | Priority | Purpose |
 |---|---|---|---|
-| **Audio callback**（裝置 IO thread） | 作業系統音訊 API（Core Audio／ALSA 經 PortAudio） | 由音訊 API 決定，系統不修改 | 搬運音訊、執行 callback 內的 DSP |
-| **Worker**（每個 engine 一條） | `Worker<P>`（P2）／`ProcessingWorker`（P3） | 預設即時（第 6 節） | 分析（P2）或整段處理（P3） |
-| **Control** | 主程式 | 一般 | `prepare`、啟停、讀統計、與 Quencher 溝通 |
+| **Audio callback** (device IO thread) | OS audio API (Core Audio / ALSA via PortAudio) | Set by the audio API; the system does not change it | Move audio, run in-callback DSP |
+| **Worker** (one per engine) | `Worker<P>` (P2) / `ProcessingWorker` (P3) | Real-time by default (section 6) | Analysis (P2) or all processing (P3) |
+| **Control** | Main program | Normal | `prepare`, start/stop, read statistics, talk to Quencher |
 
-Quencher 的 Python 程序（API、網頁、CLI）只透過子程序與標準輸出跟引擎溝通，不在音訊路徑上，永遠以一般優先權執行。
+Quencher's Python process (API, web UI, CLI) talks to the engines only through child processes and standard output. It is never on the audio path and always runs at normal priority.
 
-**演算法不得自行建立執行緒、執行緒池或改變任何執行緒的優先權**。需要平行運算時向系統提出，由系統統一配置。
+**Algorithms must not create their own threads or thread pools, nor change any thread's priority.** If parallel compute is needed, request it from the system, which allocates it centrally.
 
-## 3. 各執行緒可以做什麼
+## 3. What each thread may do
 
-### 3.1 Audio callback（最嚴格）
+### 3.1 Audio callback (strictest)
 
-**必須**：
-- 在每次呼叫內處理完並寫滿所有輸出樣本。
-- 有界時間：最壞情況運算時間 ≤ callback 週期的 **25%**（48 kHz、128 frames 時為 0.67 ms）。
+**Must**:
+- Finish within each call and write every output sample.
+- Bounded time: worst-case compute ≤ **25%** of the callback period (0.67 ms at 48 kHz, 128 frames).
 
-**禁止**（`noexcept` 不等於即時安全）：
-- 配置或釋放記憶體（`new`／`malloc`／`std::vector` 擴容／`std::string`／`std::function` 捕獲）。
-- 加鎖或等待：mutex、condition variable、semaphore、`join`、`sleep`、spin-wait 等候其他執行緒。
-- 檔案、終端、網路 I/O，log 輸出。
-- 系統呼叫（含取得時間以外的大多數 syscall）、例外拋出、無上界迴圈、動態載入。
-- 依輸入資料而大幅改變運算量的演算法路徑（例如偵測到事件才跑 FFT），除非該最壞情況仍在預算內。
+**Forbidden** (`noexcept` does not mean real-time safe):
+- Allocating or freeing memory (`new` / `malloc` / `std::vector` growth / `std::string` / capturing `std::function`).
+- Locking or waiting: mutex, condition variable, semaphore, `join`, `sleep`, spin-waiting on another thread.
+- File, terminal or network I/O; logging.
+- System calls (most syscalls other than reading the clock), throwing exceptions, unbounded loops, dynamic loading.
+- Code paths whose cost changes greatly with the input (e.g. running an FFT only when an event is detected), unless that worst case still fits the budget.
 
 ### 3.2 Worker
 
-**可**：較重的運算（FFT、偵測、推論、修復），可累積上下文。
+**May**: heavier compute (FFT, detection, inference, repair) and accumulate context.
 
-**必須**：
-- 不阻塞 callback：只透過系統提供的 sink／queue 輸出，失敗時自行決定重試或放棄，不得等待。
-- 平均處理時間 ≤ hop 週期的 **50%**，最壞情況 ≤ 1 個 hop 週期（與第 6 節排程參數一致）。
-- 不配置記憶體、不做 I/O（與 callback 相同理由：worker 是即時排程，被頁面錯誤或 I/O 卡住會造成整串遲到）。所有緩衝在 `prepare()` 配置。
+**Must**:
+- Never block the callback: output only through the system's sinks/queues; on failure decide to retry or drop, never wait.
+- Average processing time ≤ **50%** of the hop period, worst case ≤ 1 hop period (matching the scheduling parameters in section 6).
+- No memory allocation and no I/O (same reason as the callback: the worker is real-time scheduled, and a page fault or I/O stall makes a whole run of blocks late). Allocate all buffers in `prepare()`.
 
-### 3.3 Control（`prepare()`）
+### 3.3 Control (`prepare()`)
 
-在啟動前、非即時執行緒上呼叫一次。所有記憶體、模型、表格、濾波器狀態都**必須**在這裡配置完成。可以做 I/O 與載入檔案。
+Called once before start, on a non-real-time thread. All memory, models, tables and filter state **must** be allocated here. I/O and file loading are allowed.
 
-## 4. 工作要放在哪裡
+## 4. Where the work goes
 
-### 4.1 P2 嘯叫抑制：「callback 做 DSP，worker 做分析」
+### 4.1 P2 howling suppression: "DSP in the callback, analysis in the worker"
 
 ```
-麥克風 → callback：processor.process() → 喇叭
-           │ ① tap（音訊副本）         ▲ ② 參數／指令（每 block 最多讀 4 筆，取最新）
-           ▼                         │
-         Q1 (32) ──► worker：handler.on_audio() ──► Q2 (32)
+mic → callback: processor.process() → speaker
+         │ ① tap (audio copy)        ▲ ② params/commands (≤ 4 read per block, newest wins)
+         ▼                           │
+       Q1 (32) ──► worker: handler.on_audio() ──► Q2 (32)
 ```
 
-| 工作 | 放在 | 介面 |
+| Work | Runs in | Interface |
 |---|---|---|
-| 濾波（notch、IIR、AFC 濾波器）、增益、平滑、bypass、輸出限幅 | callback | `RealtimeProcessor::process()` |
-| 套用新參數（係數切換、內插） | callback，block 開頭 | `RealtimeProcessor::apply_parameters()` |
-| 嘯叫偵測、頻譜分析、峰值追蹤、決策 | worker | `AnalysisHandler::on_audio()` → `ParameterSink::try_submit_parameters()` |
-| 自訂指令型別（非 notch 參數） | 自訂 Protocol `P` | `Engine<P>` + `Worker<P>` |
+| Filtering (notch, IIR, AFC filter), gain, smoothing, bypass, output limiting | callback | `RealtimeProcessor::process()` |
+| Applying new parameters (coefficient switch, interpolation) | callback, at block start | `RealtimeProcessor::apply_parameters()` |
+| Howling detection, spectral analysis, peak tracking, decisions | worker | `AnalysisHandler::on_audio()` → `ParameterSink::try_submit_parameters()` |
+| Custom command types (not notch parameters) | custom Protocol `P` | `Engine<P>` + `Worker<P>` |
 
-選型：
+Choosing a shape:
 
-| 型態 | 條件 | 做法 |
+| Shape | When | How |
 |---|---|---|
-| A 全在 callback | 總運算符合 3.1 預算 | `DefaultProtocol` + `RealtimeProcessor`（例：`v7-*` callback releases） |
-| B 背景分析＋notch 參數 | 偵測太重，結果可用 notch 參數表達 | A + `AnalysisHandler` |
-| C 背景分析＋自訂指令 | 需要自訂結果型別 | 自訂 `P`（例：`v7-split`） |
+| A all in callback | Total compute fits the 3.1 budget | `DefaultProtocol` + `RealtimeProcessor` (e.g. the `v7-*` callback releases) |
+| B background analysis + notch params | Detection is too heavy; results fit notch parameters | A + `AnalysisHandler` |
+| C background analysis + custom commands | Needs its own result types | Custom `P` (e.g. `v7-split`) |
 
-規則：worker 的結果最快在**下一個** callback 生效；參數為完整快照（非差量），`revision` 嚴格遞增；指令過舊或格式錯誤會被拒收並計數。
+Rules: worker results take effect at the **next** callback at the earliest; parameters are full snapshots (not deltas) with a strictly increasing `revision`; stale or malformed commands are rejected and counted.
 
-### 4.2 P3 按鍵噪音：「全部在 worker，callback 只搬運與備援」
+### 4.2 P3 key-click: "everything in the worker; the callback only moves data and falls back"
 
 ```
-麥克風 → callback 輸入階段 → input SPSC (32) → worker：processor.on_audio() → output SPSC (32)
-                │                                                          │
-                └──── 固定延遲的原音 ────► callback 輸出階段（同位置有結果就播結果，否則播原音）
+mic → callback input stage → input SPSC (32) → worker: processor.on_audio() → output SPSC (32)
+              │                                                          │
+              └──── dry audio, fixed delay ────► callback output stage (plays the result for that position if present, else dry)
 ```
 
-| 工作 | 放在 | 介面 |
+| Work | Runs in | Interface |
 |---|---|---|
-| 所有演算法運算（STFT、分類、遮罩、AR 修復、ISTFT、重取樣） | worker | `AudioProcessor::on_audio(block, sink)` |
-| 初始化模型與 window | control | `AudioProcessor::prepare(config)` |
-| 播放時間選擇、原音備援、延遲對齊 | callback（系統） | 演算法不得介入 |
+| All algorithm compute (STFT, classification, masking, AR repair, ISTFT, resampling) | worker | `AudioProcessor::on_audio(block, sink)` |
+| Initialising models and windows | control | `AudioProcessor::prepare(config)` |
+| Playback timing, dry fallback, delay alignment | callback (system) | Algorithms must not interfere |
 
-規則（詳見 `rt-audio/components/project3/README.md`）：
-- 輸出 `first_sample` 指向原始輸入位置，**不可**加上 lookahead 或延遲。
-- 每塊 `frames == block_frames`，起點為 hop 整數倍，遞增不重疊；可跳過沒有結果的區塊。
-- 宣告 `lookahead_frames`；系統以 `delay_frames ≥ block_frames + lookahead_frames` 設定固定延遲。
-- 結果晚於播放期限即被丟棄並以原音備援（`fallback_frames` 計數），**不是錯誤，但必須在預算內維持低比例**（第 7 節）。
+Rules (details in `rt-audio/components/project3/README.md`):
+- Output `first_sample` points at the original input position and must **not** add lookahead or delay.
+- Every block has `frames == block_frames`, starts on a hop multiple, increases without overlap; blocks without a result may be skipped.
+- Declare `lookahead_frames`; the system sets a fixed delay with `delay_frames ≥ block_frames + lookahead_frames`.
+- Results later than the playback deadline are discarded and the dry signal plays (counted in `fallback_frames`). **This is not an error, but it must stay a small fraction within budget** (section 7).
 
-## 5. 資料與時間契約
+## 5. Data and time contract
 
-| 項目 | 規格 |
+| Item | Spec |
 |---|---|
-| 格式 | float32 interleaved；P3 KCS 限 mono |
-| 取樣率 | 48000 Hz（合約）；演算法內部可重取樣，延遲須計入宣告 |
-| Block | 裝置 callback 1–2048 frames；**KCS 限 ≤ 128**；P3 預設 hop = callback = 32 |
-| 時間 | 每個 block 帶 `first_sample`（樣本序號）；裝置斷續以 `status_flags`／`input_missing` 標示，演算法必須自行處理缺口 |
-| 緩衝壽命 | 傳入的 block 指標只在該次呼叫有效；要保留必須複製 |
-| Queue | 容量 32、單一生產者／單一消費者；滿了丟最新一筆並計數，不會擴容 |
+| Format | float32 interleaved; P3 KCS is mono only |
+| Sample rate | 48000 Hz (contract); algorithms may resample internally, and the latency must be included in the declaration |
+| Block | Device callback 1–2048 frames; **KCS ≤ 128**; P3 default hop = callback = 32 |
+| Time | Every block carries `first_sample` (sample index); device discontinuities are flagged by `status_flags` / `input_missing`, and the algorithm must handle gaps itself |
+| Buffer lifetime | Block pointers are valid only during the call; copy anything you keep |
+| Queues | Capacity 32, single producer / single consumer; when full the newest item is dropped and counted; no growth |
 
-## 6. 優先權設計（系統預設）
+## 6. Priority design (system defaults)
 
-| 執行緒 | 預設 | macOS | Linux | 失敗時 |
+| Thread | Default | macOS | Linux | On failure |
 |---|---|---|---|---|
-| Audio callback | 不修改 | Core Audio IO thread（系統即時） | ALSA／JACK 執行緒 | — |
-| Worker | `realtime` | `THREAD_TIME_CONSTRAINT_POLICY`：period = P2 callback 週期／P3 hop 週期；computation = max(period × 50%, 50 µs)；constraint = period；preemptible。並加入裝置的 **IO workgroup**，與 IO thread 同步排程 | `SCHED_FIFO`，priority 70（clamp 到系統範圍） | 印出警告，以一般優先權繼續，行為相同 |
-| Control／Quencher | 一般 | — | — | — |
+| Audio callback | Unchanged | Core Audio IO thread (system real-time) | ALSA / JACK thread | — |
+| Worker | `realtime` | `THREAD_TIME_CONSTRAINT_POLICY`: period = P2 callback period / P3 hop period; computation = max(period × 50%, 50 µs); constraint = period; preemptible. Also joins the device's **IO workgroup** so it is scheduled together with the IO thread | `SCHED_FIFO`, priority 70 (clamped to the system range) | Prints a warning and continues at normal priority with the same behaviour |
+| Control / Quencher | Normal | — | — | — |
 
-- 可用 `--worker-priority normal` 關閉，用於除錯或比較。實際取得的等級會印出：`Worker priority: workgroup | time_constraint | sched_fifo | none`。
-- Linux 需要 `CAP_SYS_NICE` 或 `/etc/security/limits.conf` 的 `rtprio`，否則退回 `none`。
-- Worker 沒工作時睡 200 µs 輪詢，不由 callback 喚醒（callback 不可做喚醒這類系統呼叫）。
-- **為什麼 computation = 50%**：讓排程器保留一半週期給其他即時工作；演算法若需要超過 50%，代表在目前 block 大小下不可行，應增大 hop（換取延遲）或降低運算量，而不是要求提高優先權。
+- `--worker-priority normal` turns it off for debugging or comparison. The level obtained is printed: `Worker priority: workgroup | time_constraint | sched_fifo | none`.
+- Linux needs `CAP_SYS_NICE` or an `rtprio` entry in `/etc/security/limits.conf`, otherwise it falls back to `none`.
+- When idle the worker sleeps 200 µs and polls; the callback does not wake it (waking is a system call the callback must not make).
+- **Why computation = 50%**: the scheduler keeps half of each period for other real-time work. An algorithm that needs more than 50% is not viable at the current block size: increase the hop (trading latency) or reduce compute, rather than asking for higher priority.
 
-## 7. 驗收（演算法交付時必須附上）
+## 7. Acceptance (must accompany every algorithm delivery)
 
-| # | 項目 | 方法 | 標準 |
+| # | Item | Method | Criterion |
 |---|---|---|---|
-| 1 | 即時安全 | 審查 callback／worker 路徑；`make test` | 無配置、鎖、I/O；測試通過 |
-| 2 | Callback 運算時間 | 離線 bridge（`ahs_bridge loop`／`kcs_bridge run`）的每次 callback 計時 `_cb_us`；網頁離線 A/B 顯示 P2 `callback p99 µs` | p99 ≤ 週期 25%，最大值 ≤ 50% |
-| 3 | Worker 運算時間 | bridge `stages` 模式（各階段每 block 耗時 mean／p99／max） | 平均 ≤ hop 50%，最大 ≤ hop |
-| 4 | 即時備援比例（P3） | `project3_live` 統計 `fallback_frames / (processed + fallback)` | 中位數 ≤ 1%（未隔離機器參考值） |
-| 5 | 丟棄與拒收 | live 統計 `analysis_dropped`、`commands_rejected`、`input_dropped` | 正常執行為 0 |
-| 6 | 延遲宣告 | 脈衝量測（bridge `latency`） | 與宣告值一致 |
-| 7 | 離線＝即時 | 同輸入在 bridge（sync）與 live 節拍下輸出 | 逐樣本相同（P3 不同 hop 亦相同） |
-| 8 | 打包 | `release/<ahs|kcs>/SPEC.md` §2 | 版本資料夾、`upstream/` 原樣、`PROVENANCE.md` SHA-256、`registry.cpp` 登錄 |
+| 1 | Real-time safety | Review of callback/worker paths; `make test` | No allocation, locks or I/O; tests pass |
+| 2 | Callback compute time | Per-callback timing `_cb_us` from the offline bridges (`ahs_bridge loop` / `kcs_bridge run`); the web offline A/B shows P2 `callback p99 µs` | p99 ≤ 25% of the period, max ≤ 50% |
+| 3 | Worker compute time | Bridge `stages` mode (per-block mean / p99 / max per stage) | Mean ≤ 50% of the hop, max ≤ hop |
+| 4 | Live fallback ratio (P3) | `project3_live` stats `fallback_frames / (processed + fallback)` | Median ≤ 1% (reference on a non-isolated machine) |
+| 5 | Drops and rejections | Live stats `analysis_dropped`, `commands_rejected`, `input_dropped` | 0 in normal runs |
+| 6 | Latency declaration | Impulse measurement (bridge `latency`) | Matches the declared value |
+| 7 | Offline = live | Same input through the bridge (sync) and at live pacing | Sample-identical (P3 also across hops) |
+| 8 | Packaging | `release/<ahs|kcs>/SPEC.md` §2 | Version folder, verbatim `upstream/`, `PROVENANCE.md` SHA-256, `registry.cpp` entry |
 
-通過後，版本會自動出現在 Quencher 網頁、API（`GET /api/v1/systems`）與 CLI。
+Once accepted, the release appears automatically in the Quencher web UI, the API (`GET /api/v1/systems`) and the CLI.
 
-## 8. 參考
+## 8. References
 
-- P2 介面與失敗處理：`rt-audio/README.md`、`rt-audio/components/project2/GUIDANCE.md`
-- P3 介面與時間政策：`rt-audio/components/project3/README.md`
-- Release 規格：`rt-audio/release/ahs/SPEC.md`、`rt-audio/release/kcs/SPEC.md`
-- 優先權實作：`rt-audio/components/project2/include/rt_audio/project2/realtime.hpp`
-- 上層（Quencher）系統接口：[ALGORITHM_INTERFACE.md](ALGORITHM_INTERFACE.md)；REST API：[API.md](API.md)
+- P2 interfaces and failure handling: `rt-audio/README.md`, `rt-audio/components/project2/GUIDANCE.md`
+- P3 interfaces and timing policy: `rt-audio/components/project3/README.md`
+- Release specs: `rt-audio/release/ahs/SPEC.md`, `rt-audio/release/kcs/SPEC.md`
+- Priority implementation: `rt-audio/components/project2/include/rt_audio/project2/realtime.hpp`
+- Upper-level (Quencher) system interface: [ALGORITHM_INTERFACE.md](ALGORITHM_INTERFACE.md); REST API: [API.md](API.md)

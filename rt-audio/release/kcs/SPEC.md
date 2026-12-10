@@ -1,51 +1,53 @@
-# KCS release 規格（Project 3）
+<center> <a href="SPEC.md">ENG</a> / <a href="SPEC_TW.md">zhTW</a> </center>
 
-技術驗證，非合約交付。適用：`release/kcs/`，rt-audio Project 3。對應實作：`include/rt_audio/kcs.hpp`、`registry.cpp`、`kcs-<version>-<commit>/`。發布者慣例沿用 [AHS SPEC §2](../ahs/SPEC.md)（版本資料夾、`upstream/` 原樣複製、`PROVENANCE.md` SHA-256），但 API 不共用。
+# KCS release spec (Project 3)
 
-## 0. 硬體與串流規格（先於演算法）
+Technical validation, not a contract deliverable. Applies to `release/kcs/`, rt-audio Project 3. Implementation: `include/rt_audio/kcs.hpp`, `registry.cpp`, `kcs-<version>-<commit>/`. Publisher conventions follow [AHS SPEC §2](../ahs/SPEC.md) (version folder, verbatim `upstream/` copy, `PROVENANCE.md` SHA-256), but the API is not shared.
 
-來源分三類標示：**合約**＝KCS `item3/test_plan_v3_2026-10.md` §4 與 `item3/definition_table.md` 第 4 列（R2 批註確認，正式書面缺）；**KCS 設計**＝KCS repo 內的設計／實作；**本 release**＝rt-audio 這裡的選擇。
+## 0. Hardware and stream spec (before the algorithm)
 
-| 項目 | 規格 | 來源 | 程式強制 |
+Sources are marked in three classes: **Contract** = KCS `item3/test_plan_v3_2026-10.md` §4 and row 4 of `item3/definition_table.md` (confirmed in R2 comments; no formal written version); **KCS design** = design/implementation in the KCS repo; **This release** = choices made here in rt-audio.
+
+| Item | Spec | Source | Enforced in code |
 |---|---|---|---|
-| 裝置取樣率 | 48000 Hz | 合約（16 kHz 修訂已於 2026-10-13 撤回） | `prepare()` 拒絕其他值 |
-| 裝置 block | ≤128 frames（`frames_per_buffer`） | 合約 | `prepare()` 拒絕 >128 |
-| Worker hop | ≤128 frames（`block_frames`） | 本 release（與裝置 block 同上限） | `prepare()` 拒絕 >128 |
-| 聲道 | mono | KCS 設計（processor_io_spec：E_MONO，不自動混聲道） | `prepare()` 拒絕 channels≠1 |
-| 資料格式 | float32 | KCS 設計（Bridge48k）；Project 3 本身即 float32 | — |
-| 端到端延遲 | 20 個 click 取最差 ≤30 ms，實體迴路量測，bypass 與處理器分開報 | 合約 | **不能由程式保證**，須實測 |
-| 量測鏈 | 有線音訊介面、實體 line out → line in loopback；裝置回報延遲不算量測 | 合約／AGENTS.md | — |
-| 每 128 點運算預算 | 128/48000 s = 2.667 ms | KCS `bridge48k_timing_prediction_v1.md` | 須單獨執行量測 |
+| Device sample rate | 48000 Hz | Contract (the 16 kHz amendment was withdrawn on 2026-10-13) | `prepare()` rejects other values |
+| Device block | ≤128 frames (`frames_per_buffer`) | Contract | `prepare()` rejects >128 |
+| Worker hop | ≤128 frames (`block_frames`) | This release (same limit as the device block) | `prepare()` rejects >128 |
+| Channels | mono | KCS design (processor_io_spec: E_MONO, no automatic downmix) | `prepare()` rejects channels≠1 |
+| Data format | float32 | KCS design (Bridge48k); Project 3 is float32 natively | — |
+| End-to-end latency | Worst of 20 clicks ≤30 ms, measured on a physical loop, bypass and processor reported separately | Contract | **Cannot be guaranteed by code**; must be measured |
+| Measurement chain | Wired audio interface, physical line out → line in loopback; device-reported latency does not count as a measurement | Contract / AGENTS.md | — |
+| Compute budget per 128 samples | 128/48000 s = 2.667 ms | KCS `bridge48k_timing_prediction_v1.md` | Must be measured separately |
 
-延遲預算（本 release，48 kHz frames）。預設 hop＝callback＝**32**（2026-11-12 起；之前為 128）：
+Latency budget (this release, 48 kHz frames). Default hop = callback = **32** (since 2026-11-12; previously 128):
 
-| 段 | hop 32 | hop 64 | hop 128 | 性質 |
+| Stage | hop 32 | hop 64 | hop 128 | Nature |
 |---|---:|---:|---:|---|
-| 下採 FIR 群延遲 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
-| v23 核心 `latency_samples` 144 @16 kHz | 432 | 432 | 432 | 演算法（KCS v23），固定 |
-| 上採 FIR 群延遲 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
-| **演算法延遲 `lookahead_frames`** | **492** | **492** | **492** | 宣告給 Project 3 |
-| hop＋worker 預留 | 52 | 84 | 148 | 架構 |
-| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **544（11.33 ms）** | **576（12.00 ms）** | **640（13.33 ms）** | software delay（固定） |
-| 裝置輸入＋輸出緩衝下限 2×callback | 1.33 ms | 2.67 ms | 5.33 ms | 推算，未量測 |
-| ADC／DAC、驅動、safety offset | ? | ? | ? | **未量測** |
+| Down-sampling FIR group delay | 30 | 30 | 30 | Algorithm (KCS bridge), fixed |
+| v23 core `latency_samples` 144 @16 kHz | 432 | 432 | 432 | Algorithm (KCS v23), fixed |
+| Up-sampling FIR group delay | 30 | 30 | 30 | Algorithm (KCS bridge), fixed |
+| **Algorithm latency `lookahead_frames`** | **492** | **492** | **492** | Declared to Project 3 |
+| hop + worker reserve | 52 | 84 | 148 | Architecture |
+| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **544 (11.33 ms)** | **576 (12.00 ms)** | **640 (13.33 ms)** | Software delay (fixed) |
+| Device input + output buffer floor 2×callback | 1.33 ms | 2.67 ms | 5.33 ms | Estimated, not measured |
+| ADC/DAC, driver, safety offset | ? | ? | ? | **Not measured** |
 
-`minimum_delay_frames(hop, cb)`：callback 整除 hop 時為 ⌈(hop+492)/cb⌉·cb，否則保守上界 hop+492+cb−1。source block `[s, s+hop)` 的最後一個所需輸入被擷取後，worker 約有一個 callback 週期（hop 32：0.667 ms）完成；來不及時 engine 播放對齊原音（Project 3 契約）。
+`minimum_delay_frames(hop, cb)`: when the callback divides the hop, ⌈(hop+492)/cb⌉·cb; otherwise the conservative bound hop+492+cb−1. After the last input needed by source block `[s, s+hop)` is captured, the worker has about one callback period (hop 32: 0.667 ms) to finish; if it is late, the engine plays the aligned dry signal (Project 3 contract).
 
-hop 只改分塊，不改演算法：三種 hop 的輸出逐 sample 相同（`kcs_tests`、notebook `kcs_rt` §4d）。即時節拍下改播原音比例（2026-11-12，Apple M5，未隔離，每種 hop 11 次，6 個 demo mix 共 36 s）：hop 128 中位 0.27%（0–0.56%）、64 中位 0.46%（0.01–2.00%）、32 中位 0.42%（0.07–1.27%）；範圍重疊，hop 32 可能略高於 128，未隔離無法定論。主要來自偶發的執行緒排程停頓（最長約 94 ms），不是運算（有觸發的 block 約 0.2 ms）。
+The hop only changes blocking, not the algorithm: outputs at all three hops are sample-identical (`kcs_tests`, notebook `kcs_rt` §4d). Dry-fallback ratio at live pacing (2026-11-12, Apple M5, not isolated, 11 runs per hop, 6 demo mixes totalling 36 s): hop 128 median 0.27% (0–0.56%), 64 median 0.46% (0.01–2.00%), 32 median 0.42% (0.07–1.27%); the ranges overlap, hop 32 may be slightly higher than 128, and without isolation this is inconclusive. It comes mainly from occasional thread-scheduling stalls (up to about 94 ms), not from compute (about 0.2 ms for a block with a trigger).
 
-### 0.1 本機硬體現況（2026-11-05 查核，`system_profiler SPAudioDataType`）
+### 0.1 Local hardware status (checked 2026-11-05, `system_profiler SPAudioDataType`)
 
-MacBook Air（Apple M5）：內建麥克風／喇叭 48 kHz、AirPods Pro（Bluetooth，輸入 24 kHz）、車用藍牙麥克風、Teams 虛擬裝置。**沒有有線音訊介面**。
+MacBook Air (Apple M5): built-in microphone/speakers 48 kHz, AirPods Pro (Bluetooth, input 24 kHz), a car Bluetooth microphone, a Teams virtual device. **No wired audio interface.**
 
-- 內建喇叭＋內建麥克風是聲學路徑，不是 line loopback，不符合量測鏈。
-- 藍牙輸入 24 kHz 不符合 48 kHz；藍牙編碼延遲也不屬於合約量測鏈。
-- 結論：本機只能做功能與等價驗證；**端到端 ≤30 ms 無法在本機驗證**。KCS `test_plan_v3` 的「環境與硬體」表（介面型號、驅動、緩衝、接線）仍全部空白，需先選定介面再填。
+- Built-in speakers + built-in microphone form an acoustic path, not a line loopback, and do not meet the measurement chain.
+- Bluetooth input at 24 kHz does not meet 48 kHz; Bluetooth codec latency is not part of the contract measurement chain either.
+- Conclusion: this machine can only do functional and equivalence validation; **end-to-end ≤30 ms cannot be verified here**. The "Environment and hardware" table in KCS `test_plan_v3` (interface model, driver, buffers, wiring) is still entirely blank; an interface must be chosen first.
 
-## 1. 使用者介面
+## 1. User interface
 
 ```cpp
-#include <rt_audio/kcs.hpp>   // CMake target：rt_audio::kcs
+#include <rt_audio/kcs.hpp>   // CMake target: rt_audio::kcs
 
 namespace p3 = rt_audio::project3;
 auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 492, delay 544
@@ -55,31 +57,31 @@ p3::ProcessingWorker worker(*engine, *processor);
 // worker.start() → device.start() … device.stop() → worker.stop() → worker.rethrow_if_failed()
 ```
 
-| 函式 | 行為 |
+| Function | Behaviour |
 |---|---|
-| `releases()` | 已登記版本，舊到新 |
-| `make_processor(name)` | `"latest"` 或 `releases()` 的 `name`；未知名稱拋 `std::invalid_argument` |
-| `recommended_config(name, hop=32)` | 符合 §0 的 `StreamConfig`；hop＝callback，delay＝`minimum_delay_frames(hop, hop)` |
-| `minimum_delay_frames(hop, callback, name)` | 給定 hop／callback（1..128）的最小固定延遲；`project3_live` 未指定 `--delay-frames` 時用它 |
+| `releases()` | Registered releases, oldest to newest |
+| `make_processor(name)` | `"latest"` or a `name` from `releases()`; unknown names throw `std::invalid_argument` |
+| `recommended_config(name, hop=32)` | A `StreamConfig` meeting §0; hop = callback, delay = `minimum_delay_frames(hop, hop)` |
+| `minimum_delay_frames(hop, callback, name)` | Minimum fixed delay for a given hop/callback (1..128); used by `project3_live` when `--delay-frames` is not given |
 
-`prepare()` 檢查 §0 的「程式強制」欄，另要求 `lookahead_frames ≥` 該版本演算法延遲（492），不符合拋 `std::invalid_argument`。
+`prepare()` checks the "Enforced in code" column of §0 and also requires `lookahead_frames ≥` the release's algorithm latency (492); otherwise it throws `std::invalid_argument`.
 
-### 1.1 訊號語意
+### 1.1 Signal semantics
 
-- 每個輸入 hop 依絕對樣本軸送進 48 kHz 鏈（下採 FIR → 每 3 點取 1 → v23 核心 → 同相位插零 → 上採 FIR），輸出 sample n 對應 source n−492；processor 依此重組為 hop 對齊的輸出 block，`first_sample` 保持 source index。
-- 輸出頻寬受 7 kHz 重採樣 FIR 限制（KCS 設計），與 fallback 原音（全頻）在 block 邊界切換時音色不同。
-- **輸入不連續**（`first_sample` 跳號或 `InputOverflow`）：整條鏈重建（等同 KCS「一個 session 一個 fresh instance」），跨缺口的輸出 block 不發布，engine 播原音。
-- **非有限輸入**：換成 0 並計數。KCS `Bridge48k` 在此進入終止 FAILED 狀態；即時串流不能停，這是本 release 與 KCS 的差異（有限輸入時不影響等價）。
-- **不做** KCS 的 11 秒輸入配額與 `finish()` 排空：那是離線評分守門與 EOS 行為，即時串流沒有 EOS。
-- Output queue 滿：保留一個待送 block，下次再試；再失敗即丟棄（允許跳過，engine 播原音）。
+- Each input hop enters the 48 kHz chain on the absolute sample axis (down-sampling FIR → keep 1 of every 3 → v23 core → in-phase zero insertion → up-sampling FIR); output sample n corresponds to source n−492. The processor regroups this into hop-aligned output blocks, and `first_sample` keeps the source index.
+- Output bandwidth is limited by the 7 kHz resampling FIR (KCS design), so the timbre differs from the full-band dry fallback when switching at block boundaries.
+- **Input discontinuity** (`first_sample` jumps or `InputOverflow`): the whole chain is rebuilt (equivalent to KCS's "one fresh instance per session"); output blocks spanning the gap are not published and the engine plays the dry signal.
+- **Non-finite input**: replaced with 0 and counted. KCS `Bridge48k` enters a terminal FAILED state here; a live stream cannot stop, so this is a difference between this release and KCS (equivalence is unaffected for finite input).
+- KCS's 11-second input quota and `finish()` draining are **not** implemented: those are offline-scoring guards and EOS behaviour, and a live stream has no EOS.
+- Output queue full: keep one pending block and retry next time; if it fails again, drop it (skipping is allowed; the engine plays the dry signal).
 
-## 2. 發布者規格
+## 2. Publisher spec
 
-| 項目 | 規則 |
+| Item | Rule |
 |---|---|
-| 資料夾 | `release/kcs/kcs-<KCS 版本>-<commit 前 9 碼>/` |
-| `upstream/` | KCS 參考實作的 Python 原檔，逐位元組不改（SHA-256 寫入 PROVENANCE）；只作參考，不編譯、不在 runtime 執行 |
-| 移植 | C++ 在 `pipeline.hpp`／`pipeline.cpp`；processor 轉接在 `processor.cpp` |
-| 等價 | `verify_equivalence.py` 用同一輸入跑 KCS `Bridge48k` 與 C++ 鏈，報最大誤差、位置、事件清單是否一致；容許值寫在 PROVENANCE |
-| 只在 rt-audio 的變更 | 寫在本檔 §1.1 與 PROVENANCE，註明分歧自哪個 KCS 版本 |
-| 登記 | `registry.cpp` 表格加在最後；已發布名稱不得改名或刪除 |
+| Folder | `release/kcs/kcs-<KCS version>-<first 9 chars of commit>/` |
+| `upstream/` | The KCS reference implementation's Python files, byte-for-byte unchanged (SHA-256 in PROVENANCE); reference only, not compiled or run at runtime |
+| Port | C++ in `pipeline.hpp` / `pipeline.cpp`; processor adapter in `processor.cpp` |
+| Equivalence | `verify_equivalence.py` runs KCS `Bridge48k` and the C++ chain on the same input and reports the maximum error, its position and whether the event lists match; tolerances are recorded in PROVENANCE |
+| rt-audio-only changes | Recorded in §1.1 of this file and in PROVENANCE, stating which KCS version they diverge from |
+| Registration | Append to the `registry.cpp` table; published names must never be renamed or removed |
