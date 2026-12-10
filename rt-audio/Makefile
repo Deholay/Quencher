@@ -66,7 +66,13 @@ test: all
 	./$(BUILD_DIR)/project3_sim
 	./$(BUILD_DIR)/kcs_tests
 
-live: $(BUILD_DIR)/project2_live $(BUILD_DIR)/project3_live
+live: $(BUILD_DIR)/project2_live $(BUILD_DIR)/project3_live $(BUILD_DIR)/loopback_latency
+
+$(BUILD_DIR)/loopback_latency: apps/loopback_latency.cpp
+	@test -n "$(PORTAUDIO_LIBS)" || \
+	  (echo 'PortAudio missing: run bash scripts/bootstrap_portaudio.sh, then make live.' >&2; exit 1)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror $(PORTAUDIO_CFLAGS) $< $(LDFLAGS) $(PORTAUDIO_LIBS) -o $@
 
 $(DEVICE_OBJECT): $(COMPONENT_DIR)/backends/portaudio/portaudio_device.cpp
 	@test -n "$(PORTAUDIO_LIBS)" || \
