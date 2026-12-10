@@ -14,9 +14,14 @@
 - `web/icon.svg` 為本專案自繪。
 - 前端與後端程式碼皆為本專案自行撰寫，未引用外部範本或程式片段。
 
-## 外部執行檔（不在本 repo 內）
+## rt-audio（C++，本 repo `rt-audio/`）
 
-Quencher 會呼叫 rt-audio 建置出的 C++ 程式（`project2_live`、`project3_live`、`ahs_bridge`、`kcs_bridge`）。這些程式及其相依（PortAudio、SpeexDSP 等）的授權列在 rt-audio 的授權文件中。
+| 元件 | 授權 | 來源 | 說明 |
+|---|---|---|---|
+| PortAudio 19.7.0 | MIT 類（PortAudio License） | portaudio.com | 建置時下載並驗 SHA-256，不進 git |
+| SpeexDSP（resampler） | BSD-3-Clause | Xiph.Org | 隨 AHS release 的 `upstream/third_party/` 原樣保留 |
+| AHS、KCS 演算法原始碼 | 依各 release 的 `PROVENANCE.md` | 專案內 AHS／KCS repo | `upstream/` 原樣複製 |
+| SPSC ring buffer | 專案內 | 源自 quant-architect，註記於 `detail/spsc_ring.hpp` | |
 
 ## 合約檢查
 

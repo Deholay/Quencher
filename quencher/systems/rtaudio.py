@@ -6,9 +6,9 @@ build/project2_live and build/project3_live. All audio processing is the C++; Py
 only spawns it and moves float32 files.
 
 Locations (override with environment variables):
-  QUENCHER_RT_AUDIO     rt-audio checkout            (default: ../rt-audio next to this repo)
-  QUENCHER_P2_SOURCES   folder of P2 input WAVs      (default: <rt-audio>/../testdata)
-  QUENCHER_P3_SOURCES   KCS demo folder               (default: <rt-audio>/../KCS_demo_20261102_48k)
+  QUENCHER_RT_AUDIO     rt-audio tree                (default: rt-audio/ in this repo)
+  QUENCHER_P2_SOURCES   folder of P2 input WAVs      (default: data/p2 in this repo)
+  QUENCHER_P3_SOURCES   KCS demo folder               (default: data/p3 in this repo)
 """
 
 import importlib
@@ -25,10 +25,11 @@ import numpy as np
 from ..audio import FS, read_wav48, rms_dbfs
 from .base import Metric, OfflineResult, Param, System, Track
 
-ROOT = Path(os.environ.get("QUENCHER_RT_AUDIO") or Path(__file__).resolve().parents[3] / "rt-audio")
+REPO = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("QUENCHER_RT_AUDIO") or REPO / "rt-audio")
 BUILD = ROOT / "build"
-P2_SOURCES = Path(os.environ.get("QUENCHER_P2_SOURCES") or ROOT.parent / "testdata")
-P3_SOURCES = Path(os.environ.get("QUENCHER_P3_SOURCES") or ROOT.parent / "KCS_demo_20261102_48k")
+P2_SOURCES = Path(os.environ.get("QUENCHER_P2_SOURCES") or REPO / "data" / "p2")
+P3_SOURCES = Path(os.environ.get("QUENCHER_P3_SOURCES") or REPO / "data" / "p3")
 
 _build_lock = threading.Lock()  # one make/compile at a time
 

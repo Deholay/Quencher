@@ -1,9 +1,23 @@
 # Quencher
 
-rt-audio 處理系統的本機控制台：網頁介面、REST API、命令列（CLI）共用同一個服務層。
-目前接上兩個系統：**P2 嘯叫抑制**（AHS）與 **P3 按鍵噪音抑制**（KCS）。所有聲音處理都由 rt-audio 的 C++ 引擎完成，本 repo 只負責驗證請求、啟動引擎、讀寫音檔與呈現結果。
+即時音訊處理系統（rt-audio，C++）與它的本機控制台（網頁、REST API、CLI）。
+目前接上兩個系統：**P2 嘯叫抑制**（AHS）與 **P3 按鍵噪音抑制**（KCS）。
 
-## 架構
+## 目錄與負責範圍
+
+| 路徑 | 內容 | 負責 |
+|---|---|---|
+| `rt-audio/components/`、`rt-audio/apps/`、`rt-audio/notebook/*_bridge.cpp` | 即時系統：engine、worker、SPSC、裝置、優先權、bridge | 系統 |
+| `quencher/`、`web/`、`tests/` | 服務層、REST API、網頁、CLI | 系統 |
+| `docs/` | 接入規範、API、接口文件 | 系統 |
+| `rt-audio/release/ahs/`、`rt-audio/release/kcs/` | 演算法 release（各自的 `upstream/` 原樣保留） | 演算法提供者 |
+| `data/` | 測試音檔（不進 git，見 `data/README.md`） | — |
+
+**演算法怎麼接進系統：[docs/INTEGRATION_SPEC.md](docs/INTEGRATION_SPEC.md)**（執行緒分工、callback／worker 規則、優先權、運算預算、驗收清單）。
+
+`rt-audio/` 以 git subtree 併入，保留原 repo 歷史。
+
+## 控制台架構
 
 ```
 web/ (HTML/CSS/JS)     quencher/cli.py
@@ -24,11 +38,16 @@ web/ (HTML/CSS/JS)     quencher/cli.py
 
 ## 安裝
 
-需求：macOS 或 Linux、Python ≥ 3.10、已建置的 rt-audio（`make component live`）。
+需求：macOS 或 Linux、C++20 編譯器、make、Python ≥ 3.10。
 
 ```bash
 python3 -m pip install -r requirements.txt
+bash rt-audio/scripts/bootstrap_portaudio.sh    # 下載並建置 PortAudio 19.7.0（驗 SHA-256）
+make -C rt-audio component live                 # C++ 函式庫與即時程式
+make -C rt-audio test                           # C++ 測試（不開裝置）
 ```
+
+離線 bridge 會在第一次使用時自動編譯。
 
 或安裝成指令 `quencher`：
 
@@ -40,9 +59,9 @@ python3 -m pip install -e .
 
 | 變數 | 預設 | 用途 |
 |---|---|---|
-| `QUENCHER_RT_AUDIO` | 與本 repo 同層的 `rt-audio/` | rt-audio checkout |
-| `QUENCHER_P2_SOURCES` | `<rt-audio>/../testdata` | P2 離線輸入 WAV |
-| `QUENCHER_P3_SOURCES` | `<rt-audio>/../KCS_demo_20261102_48k` | P3 demo 案例 |
+| `QUENCHER_RT_AUDIO` | `rt-audio/` | rt-audio 位置 |
+| `QUENCHER_P2_SOURCES` | `data/p2` | P2 離線輸入 WAV |
+| `QUENCHER_P3_SOURCES` | `data/p3` | P3 demo 案例 |
 | `QUENCHER_OUT` | `var/out` | 輸出音檔與暫存檔 |
 
 ## 啟動網頁

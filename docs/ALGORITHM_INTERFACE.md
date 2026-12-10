@@ -1,5 +1,7 @@
 # 接上演算法
 
+> 執行緒、優先權與運算預算等即時規則見 [INTEGRATION_SPEC.md](INTEGRATION_SPEC.md)，接 C++ 演算法前必讀。
+
 演算法可以從兩個層級接進 Quencher：
 
 | 情況 | 接在哪裡 | 要改的地方 |
