@@ -3,13 +3,14 @@
 ┌─────────────┐
 │ Scan Status │
 └─────────────┘
-  Scanning 26 files with 602 Code rules:
+  Scanning 20 files with 602 Code rules:
                                                                                                                         
   Language      Rules   Files          Origin      Rules                                                                
  ─────────────────────────────        ───────────────────                                                               
-  <multilang>      39      26          Community     602                                                                
+  <multilang>      39      20          Community     602                                                                
   python          151      11                                                                                           
   js               68       2                                                                                           
+  json              3       2                                                                                           
   html              1       1                                                                                           
                                                                                                                         
                 
@@ -19,11 +20,11 @@
 └──────────────┘
 ✅ Scan completed successfully.
  • Findings: 0 (0 blocking)
- • Rules run: 259
- • Targets scanned: 26
+ • Rules run: 262
+ • Targets scanned: 20
  • Parsed lines: ~100.0%
  • No ignore information available
-Ran 259 rules on 26 files: 0 findings.
+Ran 262 rules on 20 files: 0 findings.
 (need more rules? `semgrep login` for additional free Semgrep Registry rules)
 
 If Semgrep missed a finding, please send us feedback to let us know!

@@ -10,9 +10,20 @@ namespace rt_audio::project3 {
 
 class Engine;
 
+// Optional tap on the device callback, e.g. a level meter. Runs on the audio thread
+// after the engine filled the output, only for accepted callbacks: must be real-time
+// safe (no locks, allocation or I/O) and must outlive the device.
+class CallbackObserver {
+public:
+    virtual ~CallbackObserver() = default;
+    virtual void on_callback(const float* input, const float* output, std::uint32_t frames,
+                             std::uint32_t channels) noexcept = 0;
+};
+
 struct DeviceSelection {
     int input_device = -1; // -1 selects the system default
     int output_device = -1;
+    CallbackObserver* observer = nullptr;
 };
 
 struct DeviceInfo {

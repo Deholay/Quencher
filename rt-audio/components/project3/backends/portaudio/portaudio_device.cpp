@@ -77,6 +77,7 @@ public:
 struct CallbackContext {
     Engine& engine;
     std::uint32_t channels;
+    CallbackObserver* observer;
     std::atomic<bool> aborted{false};
 };
 static_assert(std::atomic<bool>::is_always_lock_free);
@@ -96,6 +97,10 @@ int audio_callback(const void* input, void* output, unsigned long frames,
     if (frames <= std::numeric_limits<std::uint32_t>::max() &&
         context.engine.process_callback(static_cast<const float*>(input), static_cast<float*>(output),
                                         static_cast<std::uint32_t>(frames), info)) {
+        if (context.observer != nullptr) {
+            context.observer->on_callback(static_cast<const float*>(input), static_cast<const float*>(output),
+                                          static_cast<std::uint32_t>(frames), context.channels);
+        }
         return paContinue;
     }
     // PortAudio owns an output buffer of exactly frames * channels samples.
@@ -105,6 +110,12 @@ int audio_callback(const void* input, void* output, unsigned long frames,
     context.aborted.store(true, std::memory_order_relaxed);
     return paAbort;
 }
+
+// PortAudio's defaultLow*Latency is a conservative per-device hint (ZOOM H4essential
+// on CoreAudio: 10 ms input, which measured as 26.4 ms round trip at 32 frames
+// versus 13.0 ms with this request). Ask for 1 ms; the host clamps it to the
+// smallest buffer the device supports.
+constexpr double kDefaultSuggestedLatency = 0.001;
 
 PaStreamParameters device_parameters(int requested_device, bool input, std::uint32_t channels) {
     PaStreamParameters parameters{};
@@ -121,7 +132,7 @@ PaStreamParameters device_parameters(int requested_device, bool input, std::uint
     }
     parameters.channelCount = static_cast<int>(channels);
     parameters.sampleFormat = paFloat32;
-    parameters.suggestedLatency = input ? device->defaultLowInputLatency : device->defaultLowOutputLatency;
+    parameters.suggestedLatency = kDefaultSuggestedLatency;
     return parameters;
 }
 
@@ -137,7 +148,7 @@ struct PortAudioDevice::Impl {
     DeviceStreamInfo information;
 
     Impl(Engine& engine, DeviceSelection selection)
-        : context{engine, engine.config().channels} {
+        : context{engine, engine.config().channels, selection.observer} {
         const auto& config = engine.config();
         auto input = device_parameters(selection.input_device, true, config.channels);
         auto output = device_parameters(selection.output_device, false, config.channels);

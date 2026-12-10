@@ -3,6 +3,8 @@
 
 #include <rt_audio/project3/portaudio_device.hpp>
 
+#include "level_meter.hpp"
+
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -31,6 +33,7 @@ struct Options {
     bool explicit_lookahead = false, explicit_delay = false, explicit_frames = false, explicit_block = false;
     bool realtime_worker = true; // --worker-priority realtime|normal
     bool list_devices = false;
+    bool levels = false;
     bool help = false;
 };
 
@@ -53,9 +56,11 @@ void print_usage() {
         << "                         KCS defaults: --frames/--block-frames 32, lookahead = algorithm\n"
         << "                         delay, delay = minimum for the hop (32 -> 544, 64 -> 576, 128 -> 640);\n"
         << "                         requires 48000 Hz, mono, --frames and --block-frames <=128\n"
-        << "  --seconds N            Run duration, >0 and <=86400 (default: 10)\n"
+        << "  --seconds N            Run duration, <=86400; 0 = until Ctrl-C (default: 10)\n"
         << "  --stats-interval-ms N  Also print the statistics line every N ms while running\n"
         << "                         (default: 0 = only at exit)\n"
+        << "  --levels               Print \"level <input dBFS> <output dBFS>\" per 20 ms window\n"
+        << "                         (peaks of microphone input and played output)\n"
         << "  --worker-priority P    realtime (default) or normal: processing worker thread\n"
         << "                         priority (macOS: device IO workgroup, else time-constraint\n"
         << "                         with period = hop; Linux: SCHED_FIFO). Falls back to\n"
@@ -95,6 +100,8 @@ Options parse_options(int argc, char** argv) {
             options.help = true;
         } else if (argument == "--list-devices") {
             options.list_devices = true;
+        } else if (argument == "--levels") {
+            options.levels = true;
         } else {
             if (argument != "--input" && argument != "--output" && argument != "--channels" &&
                 argument != "--sample-rate" && argument != "--frames" && argument != "--seconds" &&
@@ -130,7 +137,12 @@ Options parse_options(int argc, char** argv) {
             }
             if (argument == "--processor") options.processor = std::string(value);
             if (argument == "--sample-rate") options.config.sample_rate = parse_number(value, argument);
-            if (argument == "--seconds") options.seconds = parse_number(value, argument);
+            if (argument == "--seconds") { // 0 (any spelling, e.g. "0.0") = until stopped
+                std::size_t used = 0;
+                double zero = -1.0;
+                try { zero = std::stod(std::string(value), &used); } catch (const std::exception&) {}
+                options.seconds = used == value.size() && zero == 0.0 ? 0.0 : parse_number(value, argument);
+            }
             if (argument == "--stats-interval-ms") options.stats_interval_ms = parse_number(value, argument);
             if (argument == "--worker-priority") {
                 if (value != "realtime" && value != "normal") {
@@ -199,6 +211,19 @@ void print_statistics(const rt_audio::project3::Statistics& stats) {
               << " output_underflows=" << stats.output_underflows << '\n';
 }
 
+// Device tap for --levels.
+class MeterObserver final : public rt_audio::project3::CallbackObserver {
+public:
+    explicit MeterObserver(rt_audio_apps::LevelMeter& meter) : meter_(meter) {}
+    void on_callback(const float* input, const float* output, std::uint32_t frames,
+                     std::uint32_t channels) noexcept override {
+        meter_.observe(input, output, frames, channels);
+    }
+
+private:
+    rt_audio_apps::LevelMeter& meter_;
+};
+
 int run(const Options& options) {
     if (options.list_devices) {
         list_devices();
@@ -215,7 +240,10 @@ int run(const Options& options) {
     auto engine = std::make_unique<rt_audio::project3::Engine>(options.config);
     rt_audio::project3::ProcessingWorker worker(*engine, *processor);
     // Declared after the worker: exception unwinding stops device callbacks first.
-    rt_audio::project3::PortAudioDevice device(*engine, {options.input_device, options.output_device});
+    rt_audio_apps::LevelMeter meter(options.config.sample_rate);
+    MeterObserver observer(meter);
+    rt_audio::project3::PortAudioDevice device(
+        *engine, {options.input_device, options.output_device, options.levels ? &observer : nullptr});
     const auto& info = device.info();
     std::cout << "Input: " << info.input_name
               << "\nOutput: " << info.output_name
@@ -236,7 +264,10 @@ int run(const Options& options) {
                   << software_ms + 1000.0 * (info.input_latency + info.output_latency)
                   << " ms (estimate only; the <=30 ms target is not verified)\n";
     }
-    std::cout << "Processor: " << options.processor << ". Use headphones. Running for " << options.seconds << " seconds; Ctrl-C to stop.\n";
+    std::cout << "Processor: " << options.processor << ". Use headphones. "
+              << (options.seconds == 0.0 ? std::string("Running until stopped")
+                                         : "Running for " + std::to_string(options.seconds) + " seconds")
+              << "; Ctrl-C to stop.\n";
 
     if (options.realtime_worker) {
         worker.set_realtime({options.config.block_frames / options.config.sample_rate, device.io_workgroup()});
@@ -255,18 +286,24 @@ int run(const Options& options) {
     } else {
         std::cout << "Worker priority: normal (requested)\n";
     }
+    std::cout.flush(); // header before stats when stdout is a pipe (console, CLI)
     device.start();
     const auto stats_interval = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::duration<double, std::milli>(options.stats_interval_ms));
     auto next_stats = std::chrono::steady_clock::now() + stats_interval;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(options.seconds);
     bool stopped_early = false;
-    while (!stop_requested && std::chrono::steady_clock::now() < deadline) {
+    const bool unlimited = options.seconds == 0.0;
+    while (!stop_requested && (unlimited || std::chrono::steady_clock::now() < deadline)) {
         if (!device.is_active()) {
             stopped_early = true;
             break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        if (options.levels) {
+            meter.print(std::cout);
+            std::cout.flush();
+        }
         if (options.stats_interval_ms > 0 && std::chrono::steady_clock::now() >= next_stats) {
             print_statistics(engine->statistics());
             std::cout.flush();

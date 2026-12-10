@@ -1,127 +1,61 @@
-.FF.F----------------------------------------
-Exception occurred during processing of request from ('127.0.0.1', 52446)
+# Q-6 regression tests run against commit a5ef58b (before the fix): python3 -m unittest -v tests.test_core.EngineOutputTest, then rt-audio build/level_meter_tests (C++)
+test_live_status_stays_strict_json (tests.test_core.EngineOutputTest.test_live_status_stays_strict_json) ... Exception in thread Thread-2 (_pump):
 Traceback (most recent call last):
-  File "/home/user/Quencher/quencher/api.py", line 101, in _dispatch
-    self._send(200, fn())
-                    ~~^^
-  File "/home/user/Quencher/quencher/api.py", line 135, in <lambda>
-    return lambda: fn(**self._json_body())
-                   ~~^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Quencher/quencher/api.py", line 139, in <lambda>
-    service.offline(system, source, releases)),
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Quencher/quencher/service.py", line 52, in offline
-    s = self.system(system)
-  File "/home/user/Quencher/quencher/service.py", line 40, in system
-    raise ValueError(f"system must be one of {list(self._systems)}")
-ValueError: system must be one of ['fx']
-
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/usr/local/lib/python3.13/socketserver.py", line 697, in process_request_thread
-    self.finish_request(request, client_address)
-    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.13/socketserver.py", line 362, in finish_request
-    self.RequestHandlerClass(request, client_address, self)
-    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.13/socketserver.py", line 766, in __init__
-    self.handle()
-    ~~~~~~~~~~~^^
-  File "/usr/local/lib/python3.13/http/server.py", line 451, in handle
-    self.handle_one_request()
-    ~~~~~~~~~~~~~~~~~~~~~~~^^
-  File "/usr/local/lib/python3.13/http/server.py", line 439, in handle_one_request
-    method()
-    ~~~~~~^^
-  File "/home/user/Quencher/quencher/api.py", line 137, in do_POST
-    self._dispatch({
-    ~~~~~~~~~~~~~~^^
-        "/api/v1/offline": body_call(lambda system=None, source=None, releases=None:
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    ...<3 lines>...
-        "/api/v1/live/stop": lambda: (self._json_body(), service.live_stop())[1],
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    })
-    ^^
-  File "/home/user/Quencher/quencher/api.py", line 106, in _dispatch
-    self._error(400, str(e))
-    ~~~~~~~~~~~^^^^^^^^^^^^^
-  File "/home/user/Quencher/quencher/api.py", line 64, in _error
-    self._send(code, {"error": {"code": code, "message": message}})
-    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/user/Quencher/quencher/api.py", line 61, in _send
-    self.wfile.write(data)
-    ~~~~~~~~~~~~~~~~^^^^^^
-  File "/usr/local/lib/python3.13/socketserver.py", line 845, in write
-    self._sock.sendall(b)
-    ~~~~~~~~~~~~~~~~~~^^^
-BrokenPipeError: [Errno 32] Broken pipe
-----------------------------------------
-F...F..E.....F.
-======================================================================
-ERROR: test_idle_connection_is_closed (test_core.IdleTimeoutTest.test_idle_connection_is_closed)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 280, in test_idle_connection_is_closed
-    server = serve(svc, 0, timeout=0.5)
-TypeError: serve() got an unexpected keyword argument 'timeout'
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Quencher/quencher/service.py", line 142, in _pump
+    self._read(proc, system)
+    ~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/home/user/Quencher/quencher/service.py", line 148, in _read
+    stats = None if level else system.parse_stats(line)
+                               ~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/user/Quencher/quencher/systems/base.py", line 131, in parse_stats
+    return {k: (float(v) if "." in v else int(v)) for k, v in STATS_RE.findall(line)}
+                                          ~~~^^^
+ValueError: Exceeds the limit (4300 digits) for integer string conversion: value has 5000 digits; use sys.set_int_max_str_digits() to increase the limit
+ERROR
+/usr/local/lib/python3.13/unittest/case.py:650: ResourceWarning: unclosed <socket.socket fd=4, family=2, type=1, proto=6, laddr=('127.0.0.1', 36498), raddr=('127.0.0.1', 38295)>
+  with outcome.testPartExecutor(self):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_parse_level_and_stats_reject_non_finite (tests.test_core.EngineOutputTest.test_parse_level_and_stats_reject_non_finite) ... FAIL
 
 ======================================================================
-FAIL: test_chunked_body_refused (test_core.ApiTest.test_chunked_body_refused)
+ERROR: test_live_status_stays_strict_json (tests.test_core.EngineOutputTest.test_live_status_stays_strict_json)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 252, in test_chunked_body_refused
-    self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:80])
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true : b'HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:16 GMT\r\nContent-'
+  File "/home/user/Quencher/tests/test_core.py", line 206, in test_live_status_stays_strict_json
+    s = strict_json(r.read())
+  File "/home/user/Quencher/tests/test_core.py", line 179, in strict_json
+    return json.loads(data, parse_constant=bad)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/json/__init__.py", line 365, in loads
+    return cls(**kw).decode(s)
+           ~~~~~~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.13/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/json/decoder.py", line 361, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/user/Quencher/tests/test_core.py", line 178, in bad
+    raise ValueError(f"non-standard JSON constant {c}")
+ValueError: non-standard JSON constant Infinity
 
 ======================================================================
-FAIL: test_deep_json_is_400 (test_core.ApiTest.test_deep_json_is_400)
+FAIL: test_parse_level_and_stats_reject_non_finite (tests.test_core.EngineOutputTest.test_parse_level_and_stats_reject_non_finite)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 274, in test_deep_json_is_400
-    self.assertIn(code, (400, 413))
-    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
-AssertionError: 500 not found in (400, 413)
-
-======================================================================
-FAIL: test_negative_content_length_refused (test_core.ApiTest.test_negative_content_length_refused)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 244, in test_negative_content_length_refused
-    self.assertTrue(out.startswith(b"HTTP/1.1 400"), out[:80])
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true : b'<timeout>'
-
-======================================================================
-FAIL: test_non_finite_numbers_refused (test_core.ApiTest.test_non_finite_numbers_refused)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 266, in test_non_finite_numbers_refused
-    self.assertTrue(out.startswith(b"HTTP/1.1 400"), (literal, out[:120]))
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: False is not true : (b'NaN', b'HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:26 GMT\r\nContent-Type: application/json; charset=utf-8\r\nC')
-
-======================================================================
-FAIL: test_unread_body_closes_connection (test_core.ApiTest.test_unread_body_closes_connection)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 259, in test_unread_body_closes_connection
-    self.assertEqual(out.count(b"HTTP/1.1 "), 1, out)
-    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: 2 != 1 : b'HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:31 GMT\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 62\r\nContent-Security-Policy: default-src \'none\'; script-src \'self\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\nPermissions-Policy: camera=(), microphone=(), geolocation=()\r\nCache-Control: no-store\r\n\r\n{"name": "quencher", "version": "0.1.0", "sample_rate": 48000}HTTP/1.1 200 OK\r\nServer: Quencher\r\nDate: Thu, 10 Dec 2026 09:31:31 GMT\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 259\r\nContent-Security-Policy: default-src \'none\'; script-src \'self\'; style-src \'self\'; img-src \'self\' data:; media-src \'self\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Resource-Policy: same-origin\r\nPermissions-Policy: camera=(), microphone=(), geolocation=()\r\nCache-Control: no-store\r\n\r\n{"running": true, "exit_code": null, "meta": {"system": "fx", "release": "v1", "params": {"seconds": NaN}}, "stats": {"callbacks": 100, "fallback_frames": 1, "processed_frames": 3, "fallback_pct": 25.0, "t": 4.98}, "log": ["opening device"], "elapsed_s": 5.0}<timeout>'
-
-======================================================================
-FAIL: test_param_coerce_rejects_non_finite_and_bool (test_core.ServiceTest.test_param_coerce_rejects_non_finite_and_bool)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/home/user/Quencher/tests/test_core.py", line 114, in test_param_coerce_rejects_non_finite_and_bool
-    with self.assertRaises(ValueError, msg=(p.key, bad)):
-         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: ValueError not raised : ('seconds', nan)
+  File "/home/user/Quencher/tests/test_core.py", line 186, in test_parse_level_and_stats_reject_non_finite
+    self.assertIsNone(f.parse_level(line), line)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (inf, -3.0) is not None : level inf -3
 
 ----------------------------------------------------------------------
-Ran 20 tests in 20.770s
+Ran 2 tests in 5.534s
 
-FAILED (failures=6, errors=1)
+FAILED (failures=1, errors=1)
+FAIL non_finite_samples_stay_in_range: line.find("inf") == std::string::npos at 49

@@ -2,7 +2,7 @@
 
 # AHS release I/O interface spec
 
-Applies to `release/ahs/`, rt-audio Project 2. Implementation: `include/rt_audio/ahs.hpp`, `registry.cpp`, `ahs-v7-c0291dd1e/processor.cpp`, `ahs-v7-split-c0291dd1e/split.cpp`; generic core engine `components/project2/include/rt_audio/project2/engine.hpp`.
+Applies to `release/ahs/`, rt-audio Project 2. Implementation: `include/rt_audio/ahs.hpp`, `registry.cpp`, `ahs-v7-minphase-c0291dd1e/minphase.cpp` + `fir_pipeline.hpp`; generic core engine `components/project2/include/rt_audio/project2/engine.hpp`.
 
 This spec has two parts: §1 is for **users** (how callers use it and what is guaranteed); §2 is for **publishers** (what a new AHS release must deliver). Future Project 3 releases live in `release/<name>/`, follow the folder conventions of §2, and do not share this file's API.
 
@@ -115,7 +115,7 @@ Follows the `RealtimeProcessor` contract:
 
 Each release's output inside rt-audio must be **byte-identical** to the output of that AHS commit's own `LivePipeline` run with the same call order (same machine, same compiler). Byte identity across platforms or compilers is not guaranteed.
 
-Current record: `v7-c0291dd1e` on Apple M5 / Apple clang, compared at 6 closed-loop gains with 480,000 samples each: 0 samples differ (AHS side C++17 `-O3`, rt-audio side C++20 `-O2`).
+Last record (the byte-identical `v7-c0291dd1e` was removed from the tree on 2026-12-10 and remains in git history; the current release is an algorithm change, §1.7.1): `v7-c0291dd1e` on Apple M5 / Apple clang, compared at 6 closed-loop gains with 480,000 samples each: 0 samples differ (AHS side C++17 `-O3`, rt-audio side C++20 `-O2`).
 
 ### 1.7 Architecture (`architecture`)
 
@@ -130,7 +130,7 @@ Current record: `v7-c0291dd1e` on Apple M5 / Apple clang, compared at 6 closed-l
 
 The split release's queue types are AHS's own types, carried through Project 2's SPSC and worker via `Engine<Protocol>` (lock-free behaviour unchanged). In `statistics()`, `analysis_dropped` counts lost hops, `commands_dropped` counts detections the worker still could not submit after retrying for 5 ms, `commands_applied` counts applied detections, and `commands_late` counts those that arrived late: when applied, the engine had already processed the 2nd (inclusive) or later hop after the hop the detection analysed, i.e. at least one hop that could have used it did not.
 
-Current split record (Apple M5 / Apple clang, synthetic input, scratchpad comparison program):
+Last split record (`v7-split-c0291dd1e`, removed on 2026-12-10, in git history; Apple M5 / Apple clang, synthetic input, scratchpad comparison program):
 
 - With detections applied synchronously, output is byte-identical to AHS `LivePipeline`, proving the callback-side restructuring is faithful.
 - Real worker thread (callback interval 2.67 ms): output is identical to "always applied one callback late"; 0 lost hops, 0 dropped detections. Compared with AHS about 98% of samples differ, relative error −14 dB (no feedback) to −20 dB (howling).
@@ -140,17 +140,13 @@ Current split record (Apple M5 / Apple clang, synthetic input, scratchpad compar
 
 | Release | Architecture | vs AHS | Code audio latency (impulse, no feedback) |
 |---|---|---|---|
-| `v7-c0291dd1e` | callback | Byte-identical | 6.667 ms (frames 32: 7.333 ms) |
-| `v7-split-c0291dd1e` | split | Different (detections one callback late) | Same as the v7 pipeline |
-| `v7-lowlat-c0291dd1e` | callback | Different: the pump does not wait for a full 64 samples; without feedback equals v7 shifted by 2.67 ms | 4.000 ms (all frames) |
-| `v7-lowlat-fir-c0291dd1e` | callback | Different: lowlat + resampler replaced by linear-phase FIR (algorithm change, passes the R2 criterion) | **2.146 ms** (all frames) |
 | `v7-minphase-c0291dd1e` | callback | Different: lowlat-fir resampler replaced by a minimum-phase FIR with the same magnitude (algorithm change, passes the R2 magnitude criterion; passband group delay 0.11–0.51 / 0.11–0.45 ms) | **0.271 ms** (impulse peak, all frames) |
 
-`"latest"` is currently `v7-minphase-c0291dd1e` (for both `make_session` and `make_processor`).
+`"latest"` is currently `v7-minphase-c0291dd1e` (for both `make_session` and `make_processor`). Earlier releases (`v7`, `v7-split`, `v7-lowlat`, `v7-lowlat-fir` and the experimental AHS#14 low-frequency trials) were removed on 2026-12-10 and remain in git history; `v7-minphase` now holds the shared `upstream/` and `fir_pipeline.hpp`.
 
-**Experimental releases** (`Release::experimental == true`): releases that modify the upstream algorithm on the rt-audio side, not yet adopted by AHS. They can be selected by name but are **never `"latest"`**. Currently: `v7-minphase-phpr-c0291dd1e`, `v7-minphase-hp100-c0291dd1e`, `v7-minphase-phpr-hp100-c0291dd1e`, all trials of the AHS#14 low-frequency fixes; details in `lowfreq-patch-c0291dd1e/PROVENANCE.md`. These three are the listed exception to rule 4 of §2.3 ("must not modify upstream behaviour"): the changes live only in `lowfreq-patch-c0291dd1e/`, and `ahs-v7-c0291dd1e/upstream/` stays byte-identical.
+**Experimental releases** (`Release::experimental == true`): releases that modify the upstream algorithm on the rt-audio side, not yet adopted by AHS. They can be selected by name but are **never `"latest"`**. Currently none.
 
-**When an algorithm change exists only in rt-audio**: upstream must stay verbatim; the change goes in the release's own adapter files with design/verification scripts and results (e.g. `ahs-v7-lowlat-fir-c0291dd1e/design_fir.py`), and PROVENANCE states which part changed, which AHS spec it was checked against, and which verifications were not done. For byte identity with AHS, choose `v7-c0291dd1e`.
+**When an algorithm change exists only in rt-audio**: upstream must stay verbatim; the change goes in the release's own adapter files with design/verification scripts and results (e.g. `ahs-v7-minphase-c0291dd1e/design_fir.py`), and PROVENANCE states which part changed, which AHS spec it was checked against, and which verifications were not done. No byte-identical release is in the tree now; restore `v7-c0291dd1e` from git history when byte identity with AHS is needed.
 
 ### 1.8 Out of scope
 

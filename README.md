@@ -9,7 +9,7 @@ Two systems are connected: **P2 howling suppression** (AHS) and **P3 key-click s
 
 | Path | Contents | Owner |
 |---|---|---|
-| `rt-audio/components/`, `rt-audio/apps/`, `rt-audio/notebook/*_bridge.cpp` | Real-time system: engine, worker, SPSC queues, devices, priorities, bridges | System |
+| `rt-audio/components/`, `rt-audio/apps/`, `rt-audio/apps/*_offline.cpp` | Real-time system: engine, worker, SPSC queues, devices, priorities, offline drivers | System |
 | `quencher/`, `web/`, `tests/` | Service layer, REST API, web UI, CLI | System |
 | `docs/` | Integration spec, API, interface docs | System |
 | `rt-audio/release/ahs/`, `rt-audio/release/kcs/` | Algorithm releases (each keeps its `upstream/` verbatim) | Algorithm provider |
@@ -34,7 +34,7 @@ web/ (HTML/CSS/JS)     quencher/cli.py
                  rt-audio (C++ engines + release/ahs, release/kcs algorithms)
 ```
 
-- The web UI only knows `/api/v1`. Systems, releases, adjustable parameters and stat cards all come from `GET /api/v1/systems`; nothing about P2/P3 is hard-coded in the frontend.
+- The web UI only knows `/api/v1`. Systems, releases and device pickers all come from `GET /api/v1/systems`; nothing about P2/P3 is hard-coded in the frontend.
 - Adding a system or an algorithm: [docs/ALGORITHM_INTERFACE.md](docs/ALGORITHM_INTERFACE.md).
 - API specification: [docs/API.md](docs/API.md).
 
@@ -76,9 +76,14 @@ Open `http://127.0.0.1:8765`. The server binds to 127.0.0.1 only and is not reac
 
 ### Using the screens
 
-- **Top switch**: P2 howling / P3 key-click; the top-right button toggles light/dark.
-- **Offline A/B**: pick a source and releases → Run. One waveform per release; click a waveform to seek, `1`–`9` switch release keeping the play position, `Space` play/pause. On P2 the red line marks the loop-gain step.
-- **Live**: pick a release, input/output devices and parameters → Start. Cards refresh the engine counters every 250 ms; expand "Engine output" for raw messages. **Use headphones**: with speakers you may get real howling.
+The page is the live view: a scrolling waveform of the last ~8 s, with the microphone input (grey), the output (solid) and, in orange, what the processor took off. The big number is how much it takes off right now (input minus output peak, in dB).
+
+- **Top**: P2 howling / P3 key-click; "Offline A/B" opens a side drawer; the round button toggles light/dark.
+- **▶ / ■**: start and stop. It runs until stopped.
+- **Original / Suppress**: passthrough or the algorithm. Switching while running restarts the engine on the same devices, so you can compare by ear and on the waveform.
+- **Microphone / Speaker**: the only settings. The choice is remembered by device name.
+- **Offline A/B drawer**: pick a source and releases → Run. One waveform per release; click a waveform to seek, `1`–`9` switch release keeping the play position, `Space` play/pause. On P2 the red line marks the loop-gain step. "Engine log" shows the live engine's raw messages.
+- **With speakers you may get real howling**: start with the volume low. P3 passthrough sends the input to the output at unity gain.
 
 ## Command line
 
@@ -86,10 +91,26 @@ Open `http://127.0.0.1:8765`. The server binds to 127.0.0.1 only and is not reac
 python3 -m quencher systems                 # systems, releases, input cases, live params
 python3 -m quencher devices                 # audio devices
 python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-v23-ce6237c12 --out ./ab
-python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 2 --seconds 30
+python3 -m quencher live p2 v7-minphase-c0291dd1e --input 1 --output 1   # until Ctrl-C
+python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 1
 ```
 
-Every command supports `--json` for scripting; `quencher <command> --help` lists all options.
+Every command supports `--json` for scripting; `quencher <command> --help` lists all options. Device indices change when devices are plugged or unplugged: check `devices` before a live run.
+
+### Live settings (fixed)
+
+Only the devices are choices. The rest is fixed to the setup that was tested on hardware:
+
+| Setting | Value | Why |
+|---|---|---|
+| Duration | until stopped | A suppressor stays on; Ctrl-C / ■ stops it |
+| Frames per callback | 32 (P3: KCS hop 32) | Lowest latency; the engine's own default is 128 |
+| Device buffer request | 1 ms | The host clamps it to the device minimum. PortAudio's default is much larger (ZOOM H4essential: 26.4 ms round trip vs 13.0 ms) |
+| Output gain (P2) | 1 (unity) | Same level as passthrough, so the comparison is fair; set loudness on the speaker |
+
+To try other values, run the engines directly (`rt-audio/build/project2_live --help`).
+
+The device round trip is measured with `rt-audio/build/loopback_latency` (output → cable or air → input); see [rt-audio/README.md](rt-audio/README.md).
 
 ## Tests
 

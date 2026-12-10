@@ -66,8 +66,8 @@ The response appears to contain suspicious comments which may help an attacker.
   * Method: `GET`
   * Parameter: ``
   * Attack: ``
-  * Evidence: `cards are all built from GET /api/v1/systems`
-  * Other Info: `The following pattern was used: \bFROM\b and was detected 4 times, the first in likely comment: "// systems: forms, release lists and stat cards are all built from GET /api/v1/systems.", see evidence field for the suspicious comment/snippet.`
+  * Evidence: `/B drawer are built from GET /api/v1/systems`
+  * Other Info: `The following pattern was used: \bFROM\b and was detected 3 times, the first in likely comment: "// systems: modes, device pickers and the A/B drawer are built from GET /api/v1/systems.", see evidence field for the suspicious comment/snippet.`
 
 
 Instances: 1

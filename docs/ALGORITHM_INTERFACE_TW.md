@@ -35,7 +35,8 @@ P2 與 P3 的演算法都實作 rt-audio 的處理器介面，依 rt-audio 的 r
 | `live_params(release)` |  | `Param` 清單：網頁表單、CLI 參數與驗證都由它產生；上下限可依版本不同 |
 | `live_command(release, values)` |  | 回傳要執行的 argv。程序須把統計行印到 stdout，收到 SIGINT 時乾淨結束 |
 | `parse_stats(line)` |  | 預設解析 `callbacks=1 frames=2 ...` 格式 |
-| `metrics()` / `derive(stats)` |  | 即時統計卡片與衍生數值（例如比例） |
+| `parse_level(line)` |  | 預設解析 `level <輸入 dBFS> <輸出 dBFS>`（每 20 ms 一行），給即時波形用 |
+| `metrics()` / `derive(stats)` |  | 即時計數器與衍生數值（例如比例）；網頁只在 `bad` 類大於 0 時顯示 |
 
 服務層負責：輸入驗證（版本、案例、參數範圍）、同時只允許一個即時程序、寫出 WAV 與波形包絡、HTTP 安全檢查。系統實作只需要處理自己的引擎。
 

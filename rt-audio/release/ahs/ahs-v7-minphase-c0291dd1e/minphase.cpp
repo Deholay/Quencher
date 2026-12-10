@@ -4,7 +4,7 @@
 // upstream, unchanged; upstream files stay byte-identical. Filters: fir_coeffs.hpp,
 // designed and checked against the AHS resampler R2 magnitude criteria by design_fir.py.
 #include "fir_coeffs.hpp"
-#include "../ahs-v7-lowlat-fir-c0291dd1e/fir_pipeline.hpp"
+#include "fir_pipeline.hpp"
 
 namespace rt_audio::ahs::v7_minphase_c0291dd1e {
 namespace {

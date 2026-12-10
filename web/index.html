@@ -11,79 +11,65 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="/icon.svg" alt="" width="26" height="26"><span>Quencher</span></div>
-  <nav class="seg" id="systems" aria-label="系統"></nav>
+  <div class="brand"><img src="/icon.svg" alt="" width="20" height="20"><span>Quencher</span></div>
+  <nav class="systems" id="systems" aria-label="系統"></nav>
   <div class="top-right">
-    <span class="pill" id="conn" role="status">連線中…</span>
+    <span class="conn" id="conn" role="status" title="連線中…"></span>
+    <button class="text-btn" id="abOpen" type="button" aria-controls="drawer" aria-expanded="false">離線 A/B</button>
     <button class="icon-btn" id="theme" type="button" aria-label="切換深淺色">◐</button>
   </div>
 </header>
 
-<main>
-  <p class="lede" id="sysDesc"></p>
+<main class="live" id="live">
+  <figure class="stage">
+    <canvas id="scope" role="img" aria-label="即時波形：麥克風與輸出"></canvas>
+    <figcaption class="legend" aria-hidden="true">
+      <span><i class="sw in"></i>麥克風</span><span><i class="sw out"></i>輸出</span><span><i class="sw cut"></i>被壓掉</span>
+    </figcaption>
+    <p class="idle" id="idle">按 ▶ 開始</p>
+  </figure>
 
-  <div class="tabs" role="tablist" aria-label="模式">
-    <button role="tab" id="tab-offline" aria-controls="offline" aria-selected="true" type="button">離線 A/B</button>
-    <button role="tab" id="tab-live" aria-controls="live" aria-selected="false" type="button" tabindex="-1">即時</button>
-  </div>
-
-  <section id="offline" role="tabpanel" aria-labelledby="tab-offline">
-    <div class="grid">
-      <form class="panel setup" id="offForm">
-        <h2>設定</h2>
-        <label class="field">來源
-          <select id="source"></select>
-        </label>
-        <fieldset class="field">
-          <legend>版本 <button type="button" class="link" id="toggleAll">全選／全不選</button></legend>
-          <div class="chips-select" id="rels"></div>
-        </fieldset>
-        <button class="btn primary" id="run" type="submit">執行</button>
-        <p class="hint" id="offNote"></p>
-        <p class="err" id="offErr" role="alert"></p>
-      </form>
-
-      <div class="panel results" id="results">
-        <div class="empty" id="empty">
-          <p>選擇來源與版本後按「執行」。<br>所有處理都由真實的 C++ 引擎完成。</p>
-        </div>
-        <div id="tracks" class="tracks"></div>
-        <div class="transport hidden" id="transport">
-          <button class="btn round" id="playPause" type="button" aria-label="播放">▶</button>
-          <div class="now"><div class="now-name" id="nowName">—</div><div class="now-time" id="nowTime">0:00 / 0:00</div></div>
-          <p class="hint keys">點波形跳轉 · <kbd>1</kbd>–<kbd>9</kbd> 切換版本並保留位置 · <kbd>空白</kbd> 播放／暫停</p>
-        </div>
-      </div>
+  <section class="deck">
+    <div class="readout" aria-live="polite">
+      <div class="big" id="cut">—</div>
+      <div class="cap" id="cutCap">壓下</div>
     </div>
+
+    <div class="modes" id="modes" role="radiogroup" aria-label="處理"></div>
+
+    <button class="go" id="go" type="button" aria-label="開始"><span class="go-icon" aria-hidden="true"></span></button>
   </section>
 
-  <section id="live" role="tabpanel" aria-labelledby="tab-live" class="hidden">
-    <div class="grid">
-      <form class="panel setup" id="liveForm">
-        <h2>設定</h2>
-        <label class="field">版本 <select id="liveRel"></select></label>
-        <div id="params" class="params"></div>
-        <div class="row">
-          <button class="btn primary" id="start" type="submit">開始</button>
-          <button class="btn" id="stop" type="button" disabled>停止</button>
-        </div>
-        <p class="hint" id="devNote" role="status"></p>
-        <p class="banner">請戴耳機：麥克風聲音會即時送到輸出，用喇叭可能產生真的嘯叫。</p>
-        <p class="err" id="liveErr" role="alert"></p>
-      </form>
-
-      <div class="panel">
-        <div class="live-head">
-          <span class="status"><span class="dot" id="dot"></span><span id="liveState">未執行</span></span>
-          <span class="mono muted" id="liveMeta"></span>
-        </div>
-        <div class="cards" id="cards"></div>
-        <p class="hint">每 250 ms 更新；括號內為每秒變化量。數值來自引擎內建計數器。</p>
-        <details class="log-wrap"><summary>引擎輸出</summary><pre class="log" id="log">—</pre></details>
-      </div>
-    </div>
+  <section class="io">
+    <div class="params" id="params"></div>
+    <p class="status"><span class="time" id="clock">0:00</span><span id="health"></span></p>
   </section>
+  <p class="note" id="devNote" role="status"></p>
+  <p class="err" id="liveErr" role="alert"></p>
+  <p class="warn">用喇叭時會真的嘯叫：先把音量轉小，再慢慢加。</p>
 </main>
-<footer class="foot"><span id="version"></span> · 僅在本機 127.0.0.1 提供服務</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-label="離線 A/B" aria-hidden="true" inert>
+  <div class="drawer-head">
+    <h2>離線 A/B</h2>
+    <button class="icon-btn" id="abClose" type="button" aria-label="關閉">✕</button>
+  </div>
+  <form class="ab-form" id="offForm">
+    <label class="field">來源<select id="source"></select></label>
+    <fieldset class="field"><legend>版本</legend><div class="chips" id="rels"></div></fieldset>
+    <button class="btn" id="run" type="submit">執行</button>
+    <p class="note" id="offNote"></p>
+    <p class="err" id="offErr" role="alert"></p>
+  </form>
+  <div id="tracks" class="tracks"></div>
+  <div class="transport hidden" id="transport">
+    <button class="play" id="playPause" type="button" aria-label="播放">▶</button>
+    <div class="now"><div class="now-name" id="nowName">—</div><div class="now-time" id="nowTime">0:00 / 0:00</div></div>
+    <p class="keys"><kbd>1</kbd>–<kbd>9</kbd> 切換 · <kbd>空白</kbd> 播放</p>
+  </div>
+  <details class="log-wrap"><summary>引擎紀錄</summary><pre class="log" id="log">—</pre></details>
+  <p class="foot" id="version"></p>
+</aside>
 </body>
 </html>

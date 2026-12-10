@@ -1,6 +1,6 @@
 {
   "errors": [],
-  "generated_at": "2026-12-10T09:32:21Z",
+  "generated_at": "2026-12-10T15:09:00Z",
   "metrics": {
     "_totals": {
       "CONFIDENCE.HIGH": 7,
@@ -11,7 +11,7 @@
       "SEVERITY.LOW": 7,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 1094,
+      "loc": 1191,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -76,7 +76,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 134,
+      "loc": 138,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -89,7 +89,7 @@
       "SEVERITY.LOW": 2,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 143,
+      "loc": 152,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -115,7 +115,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 108,
+      "loc": 131,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -128,7 +128,7 @@
       "SEVERITY.LOW": 5,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 182,
+      "loc": 180,
       "nosec": 0,
       "skipped_tests": 0
     },
@@ -154,7 +154,7 @@
       "SEVERITY.LOW": 0,
       "SEVERITY.MEDIUM": 0,
       "SEVERITY.UNDEFINED": 0,
-      "loc": 256,
+      "loc": 319,
       "nosec": 0,
       "skipped_tests": 0
     }
@@ -181,7 +181,7 @@
       "test_name": "blacklist"
     },
     {
-      "code": "130             self._reset({\"system\": system.id, \"release\": release, \"params\": values})\n131             self.proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n132                                          stdin=subprocess.DEVNULL, text=True, bufsize=1)\n133             threading.Thread(target=self._pump, args=(self.proc, system), daemon=True).start()\n",
+      "code": "134             self._reset({\"system\": system.id, \"release\": release, \"params\": values})\n135             self.proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,\n136                                          stdin=subprocess.DEVNULL, text=True, bufsize=1)\n137             threading.Thread(target=self._pump, args=(self.proc, system), daemon=True).start()\n",
       "col_offset": 24,
       "end_col_offset": 88,
       "filename": "quencher/service.py",
@@ -192,10 +192,10 @@
       },
       "issue_severity": "LOW",
       "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 131,
+      "line_number": 135,
       "line_range": [
-        131,
-        132
+        135,
+        136
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
       "test_id": "B603",
@@ -282,7 +282,7 @@
       "test_name": "subprocess_without_shell_equals_true"
     },
     {
-      "code": "96     def devices(self):\n97         r = subprocess.run([str(self.live_path), \"--list-devices\"], capture_output=True, text=True, timeout=20)\n98         if r.returncode:\n",
+      "code": "100     def devices(self):\n101         r = subprocess.run([str(self.live_path), \"--list-devices\"], capture_output=True, text=True, timeout=20)\n102         if r.returncode:\n",
       "col_offset": 12,
       "end_col_offset": 111,
       "filename": "quencher/systems/rtaudio.py",
@@ -293,9 +293,9 @@
       },
       "issue_severity": "LOW",
       "issue_text": "subprocess call - check for execution of untrusted input.",
-      "line_number": 97,
+      "line_number": 101,
       "line_range": [
-        97
+        101
       ],
       "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html",
       "test_id": "B603",

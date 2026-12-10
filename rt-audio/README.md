@@ -12,7 +12,7 @@ C++20. Two standalone components.
 - P2: AHS via `release/ahs/`. Default = passthrough.
 - P3: KCS via `release/kcs/` ([SPEC](release/kcs/SPEC.md)). Default = passthrough. `rt_audio/project3.hpp`, ns/target `rt_audio::project3`. `./build/project3_sim`; live `./build/project3_live --processor kcs-latest`.
 - `make test` = both. `make live` = both live apps.
-- Console / REST API / CLI: moved to the Quencher repo root (`python3 -m quencher serve`), see ../README.md. Offline A/B via `notebook/*_bridge`, live via `*_live --stats-interval-ms`.
+- Console / REST API / CLI: moved to the Quencher repo root (`python3 -m quencher serve`), see ../README.md. Offline A/B via `build/ahs_offline` / `build/kcs_offline` (`apps/*_offline.cpp`, built by `make component`), live via `*_live --stats-interval-ms`.
 - Algorithm integration rules (threads, priorities, budgets): ../docs/INTEGRATION_SPEC.md.
 
 Below = P2.
@@ -86,20 +86,26 @@ make live
 ./build/project2_live --help            # lists AHS releases
 ./build/project2_live --list-devices
 ./build/project2_live --input 0 --output 1 --channels 1 --sample-rate 48000 --frames 128 --seconds 10
-./build/project2_live --processor v7-c0291dd1e --gain 0.1 --frames 64 --latency 3
+./build/project2_live --processor v7-minphase-c0291dd1e --gain 0.1 --frames 64 --latency 3
+./build/project2_live --processor latest --gain 0.08 --frames 32 --seconds 0   # until Ctrl-C
+./build/loopback_latency --list
+./build/loopback_latency --device 0 --frames 32 --in-channel 1               # round trip over cable/air
 ```
 
 | opt | |
 |---|---|
-| `--processor` | `passthrough` (def) / `latest` / release. `latest` = minphase now. Bit-exact = `v7-c0291dd1e` |
+| `--processor` | `passthrough` (def) / `latest` / release. Only `v7-minphase-c0291dd1e` (= `latest`) |
 | `--gain` | 0..1, def 0.1 (−20 dB, = AHS) |
-| `--latency MS` | dev buffer req, 0<x≤1000; def = dev low; actual printed |
+| `--latency MS` | dev buffer req, 0<x≤1000; def = 1 ms, host clamps to dev min (PortAudio's `defaultLow*Latency` was far larger: H4essential 26.4 → 13.0 ms RTT @32); actual printed. Same default on `project3_live` |
+| `--seconds N` | ≤86400; 0 = until Ctrl-C. Same on `project3_live` |
+| `--levels` | print `level <in dBFS> <out dBFS>` per 20 ms (mic and processed-output peaks; console waveform). Same on `project3_live` |
+| `--test-band HZ`, `--test-gain G`, `--test-ramp-s S` | measurement only, off by def: band-pass (Q 4) + extra gain after the processor, forcing the howl near HZ; with a ramp, mutes on the first 200 ms > −15 dBFS input and prints `TEST onset_gain=` (howl threshold). See `--help` |
 | `--worker-priority` | `realtime` (def) / `normal`. Worker thread only, never the cb. macOS: time-constraint (period = cb; computation ≥50 µs) + join input dev IO workgroup; Linux: SCHED_FIFO. Fail → warning, normal priority, same behaviour. Printed as `Worker priority: workgroup\|time_constraint\|sched_fifo\|none`. Same flag on `project3_live` (period = hop). |
 | `--frames` | 1..2048 |
 
 - AHS ⇒ 48000 Hz. Passthrough ⇒ headphones. Speakers + AHS = real loop, start quiet.
 - Bootstrap: PortAudio 19.7.0 + SHA-256 → `build/portaudio`. Needs net, curl, tar, make, cc, `pkg-config` (or `PORTAUDIO_CFLAGS`/`PORTAUDIO_LIBS`). Linux: host API dev pkg. Verified macOS arm64.
-- Printed latency = dev-reported ≠ acoustic RTT ≠ E2E ≤10 ms proof.
+- Printed latency = dev-reported ≠ acoustic RTT ≠ E2E ≤10 ms proof. Measure RTT with `loopback_latency`: 20 ms chirp on output ch 1, cross-correlated on one input ch; `--frames`, `--in-channel`, `--level-dbfs`, `--suggested-ms`. H4essential reports 8.04 ms less than measured at every buffer size.
 - Stale `build/portaudio/.pc` (old path) breaks `make live` → rerun bootstrap.
 
 CMake:
@@ -161,7 +167,7 @@ worker.rethrow_if_failed();
 
 ```cpp
 #include <rt_audio/ahs.hpp>
-auto s = rt_audio::ahs::make_session("v7-c0291dd1e", config, 0.1F);
+auto s = rt_audio::ahs::make_session("v7-minphase-c0291dd1e", config, 0.1F);
 rt_audio::PortAudioDevice device(s->callback());
 s->start(); device.start();
 device.stop(); s->stop(); s->rethrow_if_failed();
@@ -169,18 +175,13 @@ device.stop(); s->stop(); s->rethrow_if_failed();
 
 | release | arch | where | vs AHS |
 |---|---|---|---|
-| `v7-c0291dd1e` | callback | whole AHS in processor (Speex 48↔16, AFC, detect, notch, guard); ref = own out | bit-identical |
-| `v7-split-c0291dd1e` | split | AFC/notch/guard in cb; `HowlingDetector` in worker. Q1 `Hop` 64-smp AFC out, Q2 `Detection` ≤8 cand, all applied in order | ≠ (1 cb late), run-to-run var |
-| `v7-lowlat-c0291dd1e` | callback | = v7, pump runs engine on available smp (no 64-smp wait); engine/resampler untouched | ≠; open loop = v7 shifted 2.67 ms |
-| `v7-lowlat-fir-c0291dd1e` | callback | lowlat + linear-phase FIR 48↔16 (111/97 taps) replaces Speex Q4; passes AHS R2 | ≠ (algorithm change) |
-| `v7-minphase-c0291dd1e` | callback | lowlat-fir taps → minimum phase, same magnitude; passes AHS R2 magnitude | ≠ (algorithm change) |
-| `v7-minphase-phpr-c0291dd1e` | callback, **experimental** | minphase + PHPR skips in-main-lobe checkpoints (AHS#14 C-A) | ≠ (patched detector) |
-| `v7-minphase-hp100-c0291dd1e` | callback, **experimental** | minphase + 100 Hz output high-pass (AHS#14 C-B) | ≠ (patched engine) |
-| `v7-minphase-phpr-hp100-c0291dd1e` | callback, **experimental** | minphase + C-A + C-B | ≠ (patched) |
+| `v7-minphase-c0291dd1e` | callback | AHS engine unchanged; 48↔16 kHz minimum-phase FIR (111/97 taps) replaces Speex Q4, no 64-smp pump wait; passes AHS R2 magnitude | ≠ (algorithm change) |
+
+Older releases (`v7`, `v7-split`, `v7-lowlat`, `v7-lowlat-fir`, experimental low-freq variants) were removed on 2026-12-10; they stay in git history. Upstream sources: `release/ahs/ahs-v7-minphase-c0291dd1e/upstream/`.
 
 - `make_session` = all. `make_processor` = callback only (`latest` = newest callback). `latest` = `v7-minphase-c0291dd1e` today; experimental releases are never `latest`.
 - Src AHS `codex/item2-round45-20261013` @ `c0291dd1e`. `upstream/` verbatim, SHA-256 in `PROVENANCE.md`. Multi-ver: macro ns rename + Speex `RANDOM_PREFIX`.
-- Codebase audio latency (impulse, open loop): v7 6.67 ms (= Speex 4.0 + 64-smp wait 2.67); lowlat 4.00 ms (Speex only); lowlat-fir 2.15 ms (FIR 1.15 + 1.00); minphase **0.27 ms** (impulse peak; passband group delay 0.11–0.51 + 0.11–0.45 ms). E2E = this + dev in/out buffer. Smaller cb trims dev buffer only.
+- Codebase audio latency (impulse, open loop): minphase **0.27 ms** (former v7 6.67 ms, lowlat 4.00, lowlat-fir 2.15) (impulse peak; passband group delay 0.11–0.51 + 0.11–0.45 ms). E2E = this + dev in/out buffer. Smaller cb trims dev buffer only.
 - New release → [SPEC §2](release/ahs/SPEC.md).
 
 ## Failure
@@ -189,7 +190,7 @@ device.stop(); s->stop(); s->rethrow_if_failed();
 |---|---|
 | Q1 full (32) | drop new, `analysis_dropped++`, audio ok |
 | Q2 full (32) | false, `commands_dropped++`, retry ok |
-| cmd applied late (split: ≥2 hops after its hop) | `commands_late++` |
+| cmd applied late (split releases: ≥2 hops after its hop) | `commands_late++` |
 | bad/stale cmd | false, `commands_rejected++` |
 | worker slow/dead | cb keeps state |
 | worker throws | `failed()`, audio ok, `rethrow_if_failed()` |

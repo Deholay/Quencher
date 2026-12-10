@@ -36,8 +36,7 @@ What each system offers; the web UI and the CLI are built from this.
   "live_params": {
     "kcs-v23-ce6237c12": [
       {"key": "input", "label": "輸入裝置", "kind": "device_in", "lo": 0, "hi": 255},
-      {"key": "seconds", "label": "秒數", "kind": "float", "lo": 1, "hi": 3600, "default": 60, "step": 1},
-      {"key": "frames", "label": "frames/callback", "kind": "int", "lo": 1, "hi": 128, "step": 1}
+      {"key": "output", "label": "輸出裝置", "kind": "device_out", "lo": 0, "hi": 255}
     ]
   },
   "metrics": [{"key": "fallback_pct", "label": "備援比例", "tone": "warn", "unit": "%", "rate": false}]
@@ -66,13 +65,16 @@ Runs are serialized; each run overwrites the previous WAVs of that system. `url`
 ### `GET /live`
 ```json
 {"running": true, "exit_code": null, "elapsed_s": 3.4,
- "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"seconds": 60}},
+ "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"input": 1, "output": 1}},
  "stats": {"callbacks": 5120, "processed_frames": 163840, "fallback_frames": 0, "fallback_pct": 0.0, "t": 3.25},
- "log": ["engine output lines that are not stats"]}
+ "log": ["engine output lines that are not stats"],
+ "levels": {"window_ms": 20, "count": 170, "input": [-31.2, -12.4, ...], "output": [-31.5, -27.9, ...]}}
 ```
 
+`levels`: the last 10 s of the run, one peak pair per `window_ms` window (dBFS, floor −100): microphone `input` and processed `output`. `count` is the total number of windows this run has produced, so a client can tell which values are new. The engines print them as `level <input> <output>` lines (`--levels`).
+
 ### `POST /live/start`
-`{"system": "p2", "release": "v7-c0291dd1e", "params": {"input": 1, "output": 2, "seconds": 30, "gain": 0.1}}` → same shape as `GET /live`. One live run at a time (500 if one is running).
+`{"system": "p2", "release": "v7-minphase-c0291dd1e", "params": {"input": 1, "output": 1}}` → same shape as `GET /live`. One live run at a time (500 if one is running). The rt-audio systems only take `input` and `output`; frames (32), device buffer (1 ms), run-until-stopped and, on P2, unity output gain are fixed.
 
 ### `POST /live/stop`
 Body `{}`. Sends SIGINT; the engine prints final stats and exits. Returns the `GET /live` shape.

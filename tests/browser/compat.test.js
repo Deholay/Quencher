@@ -23,7 +23,7 @@ const ENGINES = {
   msedge: { type: chromium, opts: { channel: "msedge" }, label: "Microsoft Edge" },
 };
 const WANT = (process.env.BROWSERS || Object.keys(ENGINES).join(",")).split(",");
-const P2_RELEASES = ["passthrough", "v7-c0291dd1e"]; // keep runs short; the API is the same for all
+const P2_RELEASES = ["passthrough", "v7-minphase-c0291dd1e"];
 
 async function check(results, name, fn) {
   try { const note = await fn(); results.push({ name, ok: true, note: note || "" }); }
@@ -48,8 +48,17 @@ const WAV_LOADS = (url) => new Promise((resolve) => {
   a.src = url;
 });
 
+// The A/B drawer covers the page with a scrim: close it to reach the top bar.
+async function setDrawer(page, open) {
+  if ((await page.getAttribute("#abOpen", "aria-expanded")) === String(open)) return;
+  await page.click(open ? "#abOpen" : "#abClose");
+  await page.waitForTimeout(400); // slide transition
+}
+
 async function runOffline(page, sysId, releases) {
+  await setDrawer(page, false);
   await page.click(`#systems button:nth-child(${sysId === "p2" ? 1 : 2})`);
+  await setDrawer(page, true);
   await page.waitForFunction(() => document.querySelector("#source").options.length > 0);
   if (releases) {
     await page.$$eval("#rels input", (els, want) => els.forEach((e) => { e.checked = want.includes(e.value); }), releases);
@@ -81,7 +90,7 @@ async function testViewport(browser, key, [w, h]) {
 
   await check(results, "load + API connected", async () => {
     await page.goto(BASE);
-    await page.waitForFunction(() => document.querySelector("#conn").textContent === "已連線", null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector("#conn").classList.contains("ok"), null, { timeout: 15000 });
   });
   const overflow = async (where) => {
     const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
@@ -107,7 +116,7 @@ async function testViewport(browser, key, [w, h]) {
     return `duration ${r.duration.toFixed(2)} s, canPlayType("audio/wav")="${r.canPlay}"`;
   });
   await check(results, "keyboard 1-9 selects track", async () => {
-    await page.click("body", { position: { x: 2, y: 2 } }).catch(() => {});
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await page.keyboard.press("2");
     await page.waitForSelector('.track.active[data-i="1"]', { timeout: 5000 });
     await page.keyboard.press("1");
@@ -134,6 +143,7 @@ async function testViewport(browser, key, [w, h]) {
   await shot("p2_offline");
 
   await check(results, "theme toggle", async () => {
+    await setDrawer(page, false);
     const before = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.click("#theme");
     const after = await page.evaluate(() => ({ t: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor,
@@ -143,8 +153,7 @@ async function testViewport(browser, key, [w, h]) {
     return `${before} -> ${after.bg} (${after.t})`;
   });
 
-  await check(results, "Live tab renders params + device list", async () => {
-    await page.click("#tab-live");
+  await check(results, "Live view renders device pickers", async () => {
     await page.waitForFunction(() => document.querySelectorAll("#params [name]").length > 0);
     await page.waitForFunction(() => ![...document.querySelectorAll("#params select option")].some((o) => o.textContent === "載入中…"),
       null, { timeout: 10000 });
@@ -171,8 +180,7 @@ async function testDevicesError(browser) {
     body: JSON.stringify({ error: { code: 500, message: "no live engine is built" } }) }));
   await check(results, "devices API error handled gracefully", async () => {
     await page.goto(BASE);
-    await page.waitForFunction(() => document.querySelector("#conn").textContent === "已連線");
-    await page.click("#tab-live");
+    await page.waitForFunction(() => document.querySelector("#conn").classList.contains("ok"));
     await page.waitForFunction(() => document.querySelector("#devNote").textContent.includes("無法列出裝置"), null, { timeout: 10000 });
     const opts = await page.$$eval("#params select option", (o) => o.map((x) => x.textContent));
     assert(opts.length && !opts.includes("載入中…"), `options=${JSON.stringify(opts)}`);

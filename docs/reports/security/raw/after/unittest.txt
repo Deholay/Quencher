@@ -1,0 +1,27 @@
+test_body_limit (test_core.ApiTest.test_body_limit) ... ok
+test_chunked_body_refused (test_core.ApiTest.test_chunked_body_refused) ... ok
+test_deep_json_is_400 (test_core.ApiTest.test_deep_json_is_400) ... ok
+test_get_endpoints (test_core.ApiTest.test_get_endpoints) ... ok
+test_negative_content_length_refused (test_core.ApiTest.test_negative_content_length_refused) ... ok
+test_non_finite_numbers_refused (test_core.ApiTest.test_non_finite_numbers_refused) ... ok
+test_offline_and_file (test_core.ApiTest.test_offline_and_file) ... ok
+test_refusals (test_core.ApiTest.test_refusals) ... ok
+test_static_and_headers (test_core.ApiTest.test_static_and_headers) ... ok
+test_unread_body_closes_connection (test_core.ApiTest.test_unread_body_closes_connection) ... ok
+test_parser_has_union_of_live_flags (test_core.CliTest.test_parser_has_union_of_live_flags) ... ok
+test_systems_json (test_core.CliTest.test_systems_json) ... ok
+test_live_status_stays_strict_json (test_core.EngineOutputTest.test_live_status_stays_strict_json) ... ok
+test_parse_level_and_stats_reject_non_finite (test_core.EngineOutputTest.test_parse_level_and_stats_reject_non_finite) ... ok
+test_idle_connection_is_closed (test_core.IdleTimeoutTest.test_idle_connection_is_closed) ... ok
+test_live_lifecycle (test_core.ServiceTest.test_live_lifecycle) ... ok
+test_live_params (test_core.ServiceTest.test_live_params) ... ok
+test_offline_validation (test_core.ServiceTest.test_offline_validation) ... ok
+test_offline_writes_wavs (test_core.ServiceTest.test_offline_writes_wavs) ... ok
+test_output_file_rejects_traversal (test_core.ServiceTest.test_output_file_rejects_traversal) ... ok
+test_param_coerce_rejects_non_finite_and_bool (test_core.ServiceTest.test_param_coerce_rejects_non_finite_and_bool) ... ok
+test_systems_describe (test_core.ServiceTest.test_systems_describe) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 2.319s
+
+OK

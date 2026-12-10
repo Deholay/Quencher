@@ -16,35 +16,20 @@ DEVICE_OBJECT := $(BUILD_DIR)/project2/portaudio_device.o
 DEVICE_LIBRARY := $(BUILD_DIR)/librt_audio_project2_portaudio.a
 
 # Versioned AHS releases (release/ahs/). Vendored upstream files are -isystem so
-# their warnings do not fail -Werror; the Speex prefix keeps C symbols per release.
-AHS_RELEASE := ahs-v7-c0291dd1e
-AHS_UPSTREAM := release/ahs/$(AHS_RELEASE)/upstream
+# their warnings do not fail -Werror; the Speex prefix keeps C symbols per upstream.
+AHS_UPSTREAM := release/ahs/ahs-v7-minphase-c0291dd1e/upstream
 AHS_FLAGS := -Irelease/ahs/include -isystem $(AHS_UPSTREAM)/src -isystem $(AHS_UPSTREAM)/apps \
   -isystem $(AHS_UPSTREAM)/third_party/speexdsp \
   -DOUTSIDE_SPEEX -DRANDOM_PREFIX=rt_audio_ahs_v7_c0291dd1e_speex -DFLOATING_POINT
-# Experimental low-frequency releases (AHS#14): same upstream, but the patched
-# detector.h / engine.h in lowfreq-patch-c0291dd1e/src come first on the path;
-# upstream src/ahs is added so the patched headers find the unchanged siblings.
-AHS_LOWFREQ_OBJECTS := $(BUILD_DIR)/release/ahs/ahs-v7-minphase-phpr-c0291dd1e/phpr.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-hp100-c0291dd1e/hp100.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-phpr-hp100-c0291dd1e/phpr_hp100.o
-$(AHS_LOWFREQ_OBJECTS): AHS_FLAGS := -Irelease/ahs/include -isystem release/ahs/lowfreq-patch-c0291dd1e/src \
-  -isystem $(AHS_UPSTREAM)/src -isystem $(AHS_UPSTREAM)/src/ahs -isystem $(AHS_UPSTREAM)/apps \
-  -isystem $(AHS_UPSTREAM)/third_party/speexdsp \
-  -DOUTSIDE_SPEEX -DRANDOM_PREFIX=rt_audio_ahs_v7_c0291dd1e_speex -DFLOATING_POINT
-AHS_OBJECTS := $(BUILD_DIR)/release/ahs/registry.o $(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/processor.o \
-  $(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/resample.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-split-c0291dd1e/split.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-c0291dd1e/lowlat.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-fir-c0291dd1e/fir.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/minphase.o \
-  $(AHS_LOWFREQ_OBJECTS)
+AHS_OBJECTS := $(BUILD_DIR)/release/ahs/registry.o \
+  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/minphase.o
 AHS_LIBRARY := $(BUILD_DIR)/librt_audio_ahs.a
 
 .PHONY: all component test live
 all: $(BUILD_DIR)/project2_sim $(BUILD_DIR)/project2_tests $(BUILD_DIR)/project3_sim $(BUILD_DIR)/project3_tests $(AHS_LIBRARY) \
-  $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_v23_equiv
-component: $(CORE_LIBRARY) $(BUILD_DIR)/librt_audio_project3.a $(AHS_LIBRARY) $(BUILD_DIR)/librt_audio_kcs.a
+  $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_v23_equiv $(BUILD_DIR)/level_meter_tests
+component: $(CORE_LIBRARY) $(BUILD_DIR)/librt_audio_project3.a $(AHS_LIBRARY) $(BUILD_DIR)/librt_audio_kcs.a \
+  $(BUILD_DIR)/ahs_offline $(BUILD_DIR)/kcs_offline
 
 $(BUILD_DIR)/project2/%.o: $(COMPONENT_DIR)/src/%.cpp
 	@mkdir -p "$(dir $@)"
@@ -59,14 +44,25 @@ $(BUILD_DIR)/project2_sim: apps/project2_sim.cpp $(CORE_LIBRARY)
 $(BUILD_DIR)/project2_tests: $(COMPONENT_DIR)/tests/project2_tests.cpp $(CORE_LIBRARY)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
+$(BUILD_DIR)/level_meter_tests: apps/tests/level_meter_tests.cpp apps/level_meter.hpp
+	@mkdir -p "$(dir $@)"
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(LDFLAGS) -o $@
+
 test: all
+	./$(BUILD_DIR)/level_meter_tests
 	./$(BUILD_DIR)/project2_tests
 	./$(BUILD_DIR)/project2_sim
 	./$(BUILD_DIR)/project3_tests
 	./$(BUILD_DIR)/project3_sim
 	./$(BUILD_DIR)/kcs_tests
 
-live: $(BUILD_DIR)/project2_live $(BUILD_DIR)/project3_live
+live: $(BUILD_DIR)/project2_live $(BUILD_DIR)/project3_live $(BUILD_DIR)/loopback_latency
+
+$(BUILD_DIR)/loopback_latency: apps/loopback_latency.cpp
+	@test -n "$(PORTAUDIO_LIBS)" || \
+	  (echo 'PortAudio missing: run bash scripts/bootstrap_portaudio.sh, then make live.' >&2; exit 1)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++20 -Wall -Wextra -Werror $(PORTAUDIO_CFLAGS) $< $(LDFLAGS) $(PORTAUDIO_LIBS) -o $@
 
 $(DEVICE_OBJECT): $(COMPONENT_DIR)/backends/portaudio/portaudio_device.cpp
 	@test -n "$(PORTAUDIO_LIBS)" || \
@@ -81,12 +77,11 @@ $(BUILD_DIR)/release/ahs/%.o: release/ahs/%.cpp
 	@mkdir -p "$(dir $@)"
 	$(CXX) $(CPPFLAGS) $(AHS_FLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/resample.o: $(AHS_UPSTREAM)/third_party/speexdsp/resample.c
-	@mkdir -p "$(dir $@)"
-	$(CC) $(AHS_FLAGS) -O2 -g -c $< -o $@
-
 $(AHS_LIBRARY): $(AHS_OBJECTS)
 	$(AR) rcs $@ $^
+
+$(BUILD_DIR)/ahs_offline: apps/ahs_offline.cpp $(AHS_LIBRARY) $(CORE_LIBRARY)
+	$(CXX) $(CPPFLAGS) -Irelease/ahs/include $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BUILD_DIR)/project2_live: apps/project2_live.cpp $(DEVICE_LIBRARY) $(AHS_LIBRARY) $(CORE_LIBRARY)
 	$(CXX) $(CPPFLAGS) -Irelease/ahs/include $(CXXFLAGS) $^ $(LDFLAGS) $(PORTAUDIO_LIBS) -o $@
@@ -142,6 +137,9 @@ $(KCS_LIBRARY): $(KCS_OBJECTS)
 	$(AR) rcs $@ $^
 
 $(BUILD_DIR)/kcs_tests: release/kcs/tests/kcs_tests.cpp $(KCS_LIBRARY) $(PROJECT3_LIBRARY)
+	$(CXX) $(CPPFLAGS) $(KCS_FLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BUILD_DIR)/kcs_offline: apps/kcs_offline.cpp $(KCS_LIBRARY) $(PROJECT3_LIBRARY)
 	$(CXX) $(CPPFLAGS) $(KCS_FLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BUILD_DIR)/kcs_v23_equiv: release/kcs/$(KCS_RELEASE)/equiv_main.cpp $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/pipeline.o

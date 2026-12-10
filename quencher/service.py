@@ -16,6 +16,9 @@ from pathlib import Path
 from . import __version__
 from .audio import FS, envelope_db, write_wav16
 from .systems import System
+from .systems.base import LEVEL_WINDOW_MS
+
+LEVEL_HISTORY = 10_000 // LEVEL_WINDOW_MS  # 10 s of level windows kept for the waveform
 
 DEFAULT_OUT = Path(os.environ.get("QUENCHER_OUT") or Path(__file__).resolve().parents[1] / "var" / "out")
 KEY_RE = re.compile(r"[A-Za-z0-9_.-]+")
@@ -120,6 +123,7 @@ class LiveRunner:
 
     def _reset(self, meta):
         self.meta, self.lines, self.stats, self.started = meta, deque(maxlen=60), None, time.time()
+        self.levels, self.level_count = deque(maxlen=LEVEL_HISTORY), 0
 
     def start(self, system, release, values):
         argv = system.live_command(release, values)  # may build; outside the lock
@@ -140,11 +144,15 @@ class LiveRunner:
     def _read(self, proc, system):
         for line in proc.stdout:
             line = line.rstrip("\n")
-            stats = system.parse_stats(line)
+            level = system.parse_level(line)
+            stats = None if level else system.parse_stats(line)
             with self.lock:
                 if proc is not self.proc:
                     return
-                if stats is not None:
+                if level:
+                    self.levels.append(level)
+                    self.level_count += 1
+                elif stats is not None:
                     stats |= system.derive(stats)
                     stats["t"] = round(time.time() - self.started, 2)
                     self.stats = stats
@@ -168,4 +176,6 @@ class LiveRunner:
             code = self.proc.poll() if self.proc else None
             return {"running": bool(self.proc) and code is None, "exit_code": code, "meta": self.meta,
                     "stats": self.stats, "log": list(self.lines),
-                    "elapsed_s": round(time.time() - self.started, 1)}
+                    "elapsed_s": round(time.time() - self.started, 1),
+                    "levels": {"window_ms": LEVEL_WINDOW_MS, "count": self.level_count,
+                               "input": [a for a, _ in self.levels], "output": [b for _, b in self.levels]}}

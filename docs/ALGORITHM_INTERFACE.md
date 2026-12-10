@@ -35,7 +35,8 @@ Subclass `System`, implement the methods below and add it to `load()` in `quench
 | `live_params(release)` |  | `Param` list: the web form, CLI flags and validation are generated from it; limits may differ per release |
 | `live_command(release, values)` |  | Returns the argv to run. The process must print stats lines to stdout and exit cleanly on SIGINT |
 | `parse_stats(line)` |  | Default parses `callbacks=1 frames=2 ...` |
-| `metrics()` / `derive(stats)` |  | Live stat cards and derived values (e.g. ratios) |
+| `parse_level(line)` |  | Default parses `level <input dBFS> <output dBFS>` (one per 20 ms) for the live waveform |
+| `metrics()` / `derive(stats)` |  | Live counters and derived values (e.g. ratios); the console shows `bad` ones when > 0 |
 
 The service layer handles input validation (release, case, parameter ranges), at most one live process at a time, writing WAVs and waveform envelopes, and HTTP security checks. A system implementation only deals with its own engine.
 

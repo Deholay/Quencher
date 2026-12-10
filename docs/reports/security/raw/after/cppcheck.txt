@@ -1,5 +1,7 @@
 rt-audio/components/project2/notebook/bridge.cpp:79:0: style: Consider using std::any_of algorithm instead of a raw loop. [useStlAlgorithm]
 rt-audio/components/project2/tests/project2_tests.cpp:302:5: style: The comparison 'processor.apply_count == applications' is always true because 'processor.apply_count' and 'applications' represent the same value. [knownConditionTrueFalse]
+rt-audio/apps/loopback_latency.cpp:191:42: style: Consider using std::accumulate algorithm instead of a raw loop. [useStlAlgorithm]
+rt-audio/apps/loopback_latency.cpp:193:40: style: Consider using std::accumulate algorithm instead of a raw loop. [useStlAlgorithm]
 rt-audio/components/project2/include/rt_audio/project2/detail/engine_impl.hpp:96:9: style: Condition '!Probe::valid(command,config_)' is always false [knownConditionTrueFalse]
 rt-audio/notebook/ahs_bridge.cpp:72:28: style: Consider using std::accumulate algorithm instead of a raw loop. [useStlAlgorithm]
 rt-audio/notebook/ahs_bridge.cpp:109:94: style: Consider using std::find_if algorithm instead of a raw loop. [useStlAlgorithm]

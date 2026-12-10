@@ -106,6 +106,12 @@ int audio_callback(const void* input, void* output, unsigned long frames,
     return paAbort;
 }
 
+// PortAudio's defaultLow*Latency is a conservative per-device hint (ZOOM H4essential
+// on CoreAudio: 10 ms input, which measured as 26.4 ms round trip at 32 frames
+// versus 13.0 ms with this request). Ask for 1 ms; the host clamps it to the
+// smallest buffer the device supports.
+constexpr double kDefaultSuggestedLatency = 0.001;
+
 PaStreamParameters device_parameters(int requested_device, bool input, std::uint32_t channels,
                                      double suggested_latency) {
     PaStreamParameters parameters{};
@@ -122,8 +128,7 @@ PaStreamParameters device_parameters(int requested_device, bool input, std::uint
     }
     parameters.channelCount = static_cast<int>(channels);
     parameters.sampleFormat = paFloat32;
-    parameters.suggestedLatency = suggested_latency > 0.0 ? suggested_latency
-        : input ? device->defaultLowInputLatency : device->defaultLowOutputLatency;
+    parameters.suggestedLatency = suggested_latency > 0.0 ? suggested_latency : kDefaultSuggestedLatency;
     return parameters;
 }
 

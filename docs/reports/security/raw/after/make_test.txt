@@ -1,0 +1,46 @@
+./build/level_meter_tests
+level_meter_tests: 3 passed
+./build/project2_tests
+PASS ring boundaries and cursor rollover
+PASS stream configuration validation
+PASS passthrough and callback bounds
+PASS pre-DSP analysis tap with in-place audio
+PASS analysis overflow preserves playback and reports gaps
+PASS parameter validation
+PASS bounded parameter coalescing and retry
+PASS 100000 concurrent messages retain payload integrity
+PASS analysis worker pipeline and lifecycle
+PASS worker failure preserves playback
+  (real apply_realtime here: sched_fifo)
+PASS worker real-time failure leaves output and stats unchanged
+PASS real-time request rules
+All 12 tests passed.
+./build/project2_sim
+PASS: synthetic input -> callback -> output; analysis -> SPSC parameters -> callback
+callbacks=128 frames=16384 parameter_updates=1 analysis_dropped=0
+No microphone/speaker opened. No suppression algorithm installed.
+./build/project3_tests
+PASS configuration and callback bounds
+PASS variable callbacks, stereo, in-place and dry ring wrap
+PASS reblocking, timestamps and missing input
+PASS processed output, future results and dry recovery
+PASS late output cannot replace a partially played block
+PASS input queue overflow keeps playback aligned
+PASS output validation, full queue and retry
+PASS lookahead plugin retains original sample positions
+PASS bounded output queue work with tiny hops
+PASS threaded worker data integrity and lifecycle
+PASS worker failure preserves aligned dry playback
+PASS SPSC cursor rollover and failed pop
+  (real apply_realtime here: sched_fifo)
+PASS worker real-time failure leaves output and stats unchanged
+PASS real-time request rules
+All 14 Project 3 tests passed.
+./build/project3_sim
+PASS: input SPSC -> worker -> output SPSC, with sample-aligned dry fallback
+delay_frames=512 processed_frames=16384 fallback_frames=15872 input_dropped=96
+No microphone/speaker opened. No suppression algorithm installed.
+./build/kcs_tests
+paced (reference only, not isolated): processed_blocks=1110 fallback_blocks=10 output_stale=0 output_late=30 input_dropped=0
+PASS: KCS v23 release on Project 3 (spec, delay formula, alignment hop 128/64/32, gap restart)
+make test exit=0

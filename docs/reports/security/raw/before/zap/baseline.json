@@ -1,8 +1,8 @@
 {
 	"@programName": "ZAP",
 	"@version": "2.17.1",
-	"@generated": "Thu, 10 Dec 2026 09:26:36",
-	"created": "2026-12-10T09:26:36.943529556Z",
+	"@generated": "Thu, 10 Dec 2026 15:04:41",
+	"created": "2026-12-10T15:04:41.649688969Z",
 	"insights":[
 		{
 			"level": "Low",
@@ -10,7 +10,7 @@
 			"site": "",
 			"key": "insight.log.error",
 			"description": "ZAP errors logged - see the zap.log file for details",
-			"statistic": "8"
+			"statistic": "7"
 		},
 		{
 			"level": "Info",
@@ -18,7 +18,7 @@
 			"site": "",
 			"key": "insight.network.failure",
 			"description": "Percentage of network failures",
-			"statistic": "56"
+			"statistic": "53"
 		},
 		{
 			"level": "Info",
@@ -117,14 +117,14 @@
 							"method": "GET",
 							"param": "",
 							"attack": "",
-							"evidence": "cards are all built from GET /api/v1/systems",
-							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected 4 times, the first in likely comment: \"// systems: forms, release lists and stat cards are all built from GET /api/v1/systems.\", see evidence field for the suspicious comment/snippet."
+							"evidence": "/B drawer are built from GET /api/v1/systems",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected 3 times, the first in likely comment: \"// systems: modes, device pickers and the A/B drawer are built from GET /api/v1/systems.\", see evidence field for the suspicious comment/snippet."
 						}
 					],
 					"count": "1",
 					"systemic": false,
 					"solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
-					"otherinfo": "<p>The following pattern was used: \\bFROM\\b and was detected 4 times, the first in likely comment: \"// systems: forms, release lists and stat cards are all built from GET /api/v1/systems.\", see evidence field for the suspicious comment/snippet.</p>",
+					"otherinfo": "<p>The following pattern was used: \\bFROM\\b and was detected 3 times, the first in likely comment: \"// systems: modes, device pickers and the A/B drawer are built from GET /api/v1/systems.\", see evidence field for the suspicious comment/snippet.</p>",
 					"reference": "",
 					"cweid": "615",
 					"wascid": "13",
@@ -158,7 +158,7 @@
 					"reference": "",
 					"cweid": "-1",
 					"wascid": "-1",
-					"sourceid": "1"
+					"sourceid": "6"
 				}
 			]
 		}
