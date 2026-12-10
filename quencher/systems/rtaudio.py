@@ -1,7 +1,7 @@
 """rt-audio adapter: P2 (AHS howling) and P3 (KCS key-click) on the real C++ engine.
 
 Everything rt-audio specific lives here: where the checkout is, how its binaries are
-built, and the command-line contracts of notebook/ahs_bridge, notebook/kcs_bridge,
+built, and the command-line contracts of build/ahs_offline, build/kcs_offline,
 build/project2_live and build/project3_live. All audio processing is the C++; Python
 only spawns it and moves float32 files.
 
@@ -11,12 +11,10 @@ Locations (override with environment variables):
   QUENCHER_P3_SOURCES   KCS demo folder               (default: data/p3 in this repo)
 """
 
-import importlib
 import json
 import os
 import re
 import subprocess
-import sys
 import threading
 from pathlib import Path
 
@@ -41,24 +39,25 @@ def _make(*targets):
         raise RuntimeError(f"make {' '.join(targets)} failed:\n{r.stderr.strip()[-2000:]}")
 
 
-def _glue(name):
-    """rt-audio's notebook glue (ahs_rt / kcs_rt): owns the bridge compile flags."""
-    nb = str(ROOT / "notebook")
-    if nb not in sys.path:
-        sys.path.insert(0, nb)
-    sys.dont_write_bytecode = True  # keep rt-audio/notebook free of __pycache__
-    return importlib.import_module(name)
-
-
-def _ensure_bridge(glue_name, libs):
-    """Bridges are built outside the Makefile: rebuild when older than their .cpp or libs."""
+def _offline_binary(name):
+    """apps/<name>.cpp, built by `make component` (no-op when current)."""
     with _build_lock:
         _make("component")
-        mod = _glue(glue_name)
-        deps = [ROOT / "notebook" / f"{mod.BRIDGE.name}.cpp", *(BUILD / lib for lib in libs)]
-        if not mod.BRIDGE.exists() or mod.BRIDGE.stat().st_mtime < max(d.stat().st_mtime for d in deps):
-            mod.build()
-        return mod.BRIDGE
+    return BUILD / name
+
+
+def _feedback_path(length_ms=50, direct_ms=2.0, t60_s=0.15, seed=1):
+    """Synthetic speaker->mic path @48 kHz: direct delay + exp-decay noise tail,
+    normalised so max |H(f)| = 1 (loop gain in dB is relative to the path peak)."""
+    rng = np.random.default_rng(seed)
+    n = int(FS * length_ms / 1000)
+    h = np.zeros(n)
+    d = int(FS * direct_ms / 1000)
+    h[d] = 1.0
+    t = np.arange(n - d - 1) / FS
+    h[d + 1:] = 0.5 * rng.standard_normal(t.size) * np.exp(-6.91 * t / t60_s)
+    h /= np.abs(np.fft.rfft(h, 1 << 16)).max()
+    return h.astype(np.float32)
 
 
 def _bridge(bridge, *args, timeout=600):
@@ -136,15 +135,14 @@ class P2(_RtAudio):
     def offline(self, source, releases, workdir):
         sc = self.SCENARIO
         src = read_wav48(P2_SOURCES / f"{source}.wav", sc["seconds"])
-        bridge = _ensure_bridge("ahs_rt", ["librt_audio_ahs.a", "librt_audio_project2.a"])
+        bridge = _offline_binary("ahs_offline")
         src_f, path_f = workdir / "p2_src.f32", workdir / "p2_path.f32"
         src.tofile(src_f)
-        _glue("ahs_rt").make_path().astype(np.float32).tofile(path_f)
+        _feedback_path().tofile(path_f)
         tracks = [Track("source", "來源（無回授）", src)]
         for name in releases:
             prefix = workdir / f"p2_loop_{name}"
-            s = _bridge(bridge, "loop", name, src_f, path_f, sc["g1_db"], sc["g2_db"], sc["step_s"],
-                        128, prefix, "clip", "auto")
+            s = _bridge(bridge, name, src_f, path_f, sc["g1_db"], sc["g2_db"], sc["step_s"], 128, prefix)
             spk = np.fromfile(f"{prefix}_spk.f32", dtype=np.float32)
             tracks.append(Track(name, name, spk, {"後 1 s RMS dBFS": rms_dbfs(spk[-FS:]),
                                                  "callback p99 µs": (s.get("callback_us") or {}).get("p99")}))
@@ -188,13 +186,13 @@ class P3(_RtAudio):
     def offline(self, source, releases, workdir):
         folder = P3_SOURCES / source
         mix = read_wav48(folder / "01_input_mix_48k.wav")
-        bridge = _ensure_bridge("kcs_rt", ["librt_audio_kcs.a", "librt_audio_project3.a"])
+        bridge = _offline_binary("kcs_offline")
         in_f = workdir / "p3_in.f32"
         mix.tofile(in_f)
         tracks = [Track("input", "輸入（含按鍵噪音）", mix)]
         for name in releases:
             prefix = workdir / f"p3_{name}"
-            s = _bridge(bridge, "run", name, in_f, prefix, self.HOP, "sync")
+            s = _bridge(bridge, name, in_f, prefix, self.HOP)
             y = np.fromfile(f"{prefix}_out.f32", dtype=np.float32)[s["delay_frames"]:][: len(mix)]
             tracks.append(Track(name, name, y, {"triggers": s["triggers"],
                                                 "fallback_blocks": s["stats"]["fallback_blocks"],

@@ -9,7 +9,7 @@ Two systems are connected: **P2 howling suppression** (AHS) and **P3 key-click s
 
 | Path | Contents | Owner |
 |---|---|---|
-| `rt-audio/components/`, `rt-audio/apps/`, `rt-audio/notebook/*_bridge.cpp` | Real-time system: engine, worker, SPSC queues, devices, priorities, bridges | System |
+| `rt-audio/components/`, `rt-audio/apps/`, `rt-audio/apps/*_offline.cpp` | Real-time system: engine, worker, SPSC queues, devices, priorities, offline drivers | System |
 | `quencher/`, `web/`, `tests/` | Service layer, REST API, web UI, CLI | System |
 | `docs/` | Integration spec, API, interface docs | System |
 | `rt-audio/release/ahs/`, `rt-audio/release/kcs/` | Algorithm releases (each keeps its `upstream/` verbatim) | Algorithm provider |

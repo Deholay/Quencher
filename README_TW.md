@@ -9,7 +9,7 @@
 
 | 路徑 | 內容 | 負責 |
 |---|---|---|
-| `rt-audio/components/`、`rt-audio/apps/`、`rt-audio/notebook/*_bridge.cpp` | 即時系統：engine、worker、SPSC、裝置、優先權、bridge | 系統 |
+| `rt-audio/components/`、`rt-audio/apps/`、`rt-audio/apps/*_offline.cpp` | 即時系統：engine、worker、SPSC、裝置、優先權、離線驅動程式 | 系統 |
 | `quencher/`、`web/`、`tests/` | 服務層、REST API、網頁、CLI | 系統 |
 | `docs/` | 接入規範、API、接口文件 | 系統 |
 | `rt-audio/release/ahs/`、`rt-audio/release/kcs/` | 演算法 release（各自的 `upstream/` 原樣保留） | 演算法提供者 |

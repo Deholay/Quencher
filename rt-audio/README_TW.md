@@ -12,7 +12,7 @@ C++20。兩個可獨立使用的元件。
 - P2：AHS 經由 `release/ahs/` 接入。預設為直通（passthrough）。
 - P3：KCS 經由 `release/kcs/` 接入（[SPEC](release/kcs/SPEC_TW.md)）。預設為直通。標頭 `rt_audio/project3.hpp`，namespace／target 為 `rt_audio::project3`。模擬 `./build/project3_sim`；即時 `./build/project3_live --processor kcs-latest`。
 - `make test` 同時跑兩個元件；`make live` 建置兩個即時程式。
-- 主控台／REST API／CLI：已移到 Quencher repo 根目錄（`python3 -m quencher serve`），見 ../README_TW.md。離線 A/B 透過 `notebook/*_bridge`，即時透過 `*_live --stats-interval-ms`。
+- 主控台／REST API／CLI：已移到 Quencher repo 根目錄（`python3 -m quencher serve`），見 ../README_TW.md。離線 A/B 透過 `build/ahs_offline`／`build/kcs_offline`（`apps/*_offline.cpp`，由 `make component` 建置），即時透過 `*_live --stats-interval-ms`。
 - 演算法接入規範（執行緒、優先權、運算預算）：../docs/INTEGRATION_SPEC_TW.md。
 
 以下說明 P2。

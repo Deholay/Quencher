@@ -12,7 +12,7 @@ C++20. Two standalone components.
 - P2: AHS via `release/ahs/`. Default = passthrough.
 - P3: KCS via `release/kcs/` ([SPEC](release/kcs/SPEC.md)). Default = passthrough. `rt_audio/project3.hpp`, ns/target `rt_audio::project3`. `./build/project3_sim`; live `./build/project3_live --processor kcs-latest`.
 - `make test` = both. `make live` = both live apps.
-- Console / REST API / CLI: moved to the Quencher repo root (`python3 -m quencher serve`), see ../README.md. Offline A/B via `notebook/*_bridge`, live via `*_live --stats-interval-ms`.
+- Console / REST API / CLI: moved to the Quencher repo root (`python3 -m quencher serve`), see ../README.md. Offline A/B via `build/ahs_offline` / `build/kcs_offline` (`apps/*_offline.cpp`, built by `make component`), live via `*_live --stats-interval-ms`.
 - Algorithm integration rules (threads, priorities, budgets): ../docs/INTEGRATION_SPEC.md.
 
 Below = P2.

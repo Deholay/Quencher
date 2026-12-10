@@ -17,20 +17,19 @@ DEVICE_LIBRARY := $(BUILD_DIR)/librt_audio_project2_portaudio.a
 
 # Versioned AHS releases (release/ahs/). Vendored upstream files are -isystem so
 # their warnings do not fail -Werror; the Speex prefix keeps C symbols per upstream.
-# Speex resample.c stays in the library: notebook/ahs_bridge uses the upstream resampler.
 AHS_UPSTREAM := release/ahs/ahs-v7-minphase-c0291dd1e/upstream
 AHS_FLAGS := -Irelease/ahs/include -isystem $(AHS_UPSTREAM)/src -isystem $(AHS_UPSTREAM)/apps \
   -isystem $(AHS_UPSTREAM)/third_party/speexdsp \
   -DOUTSIDE_SPEEX -DRANDOM_PREFIX=rt_audio_ahs_v7_c0291dd1e_speex -DFLOATING_POINT
 AHS_OBJECTS := $(BUILD_DIR)/release/ahs/registry.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/upstream/resample.o \
   $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/minphase.o
 AHS_LIBRARY := $(BUILD_DIR)/librt_audio_ahs.a
 
 .PHONY: all component test live
 all: $(BUILD_DIR)/project2_sim $(BUILD_DIR)/project2_tests $(BUILD_DIR)/project3_sim $(BUILD_DIR)/project3_tests $(AHS_LIBRARY) \
   $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_v23_equiv $(BUILD_DIR)/level_meter_tests
-component: $(CORE_LIBRARY) $(BUILD_DIR)/librt_audio_project3.a $(AHS_LIBRARY) $(BUILD_DIR)/librt_audio_kcs.a
+component: $(CORE_LIBRARY) $(BUILD_DIR)/librt_audio_project3.a $(AHS_LIBRARY) $(BUILD_DIR)/librt_audio_kcs.a \
+  $(BUILD_DIR)/ahs_offline $(BUILD_DIR)/kcs_offline
 
 $(BUILD_DIR)/project2/%.o: $(COMPONENT_DIR)/src/%.cpp
 	@mkdir -p "$(dir $@)"
@@ -78,12 +77,11 @@ $(BUILD_DIR)/release/ahs/%.o: release/ahs/%.cpp
 	@mkdir -p "$(dir $@)"
 	$(CXX) $(CPPFLAGS) $(AHS_FLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/upstream/resample.o: $(AHS_UPSTREAM)/third_party/speexdsp/resample.c
-	@mkdir -p "$(dir $@)"
-	$(CC) $(AHS_FLAGS) -O2 -g -c $< -o $@
-
 $(AHS_LIBRARY): $(AHS_OBJECTS)
 	$(AR) rcs $@ $^
+
+$(BUILD_DIR)/ahs_offline: apps/ahs_offline.cpp $(AHS_LIBRARY) $(CORE_LIBRARY)
+	$(CXX) $(CPPFLAGS) -Irelease/ahs/include $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BUILD_DIR)/project2_live: apps/project2_live.cpp $(DEVICE_LIBRARY) $(AHS_LIBRARY) $(CORE_LIBRARY)
 	$(CXX) $(CPPFLAGS) -Irelease/ahs/include $(CXXFLAGS) $^ $(LDFLAGS) $(PORTAUDIO_LIBS) -o $@
@@ -139,6 +137,9 @@ $(KCS_LIBRARY): $(KCS_OBJECTS)
 	$(AR) rcs $@ $^
 
 $(BUILD_DIR)/kcs_tests: release/kcs/tests/kcs_tests.cpp $(KCS_LIBRARY) $(PROJECT3_LIBRARY)
+	$(CXX) $(CPPFLAGS) $(KCS_FLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BUILD_DIR)/kcs_offline: apps/kcs_offline.cpp $(KCS_LIBRARY) $(PROJECT3_LIBRARY)
 	$(CXX) $(CPPFLAGS) $(KCS_FLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BUILD_DIR)/kcs_v23_equiv: release/kcs/$(KCS_RELEASE)/equiv_main.cpp $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/pipeline.o

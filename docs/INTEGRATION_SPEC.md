@@ -140,7 +140,7 @@ Rules (details in `rt-audio/components/project3/README.md`):
 | # | Item | Method | Criterion |
 |---|---|---|---|
 | 1 | Real-time safety | Review of callback/worker paths; `make test` | No allocation, locks or I/O; tests pass |
-| 2 | Callback compute time | Per-callback timing `_cb_us` from the offline bridges (`ahs_bridge loop` / `kcs_bridge run`); the web offline A/B shows P2 `callback p99 µs` | p99 ≤ 25% of the period, max ≤ 50% |
+| 2 | Callback compute time | Per-callback timing `_cb_us` from the offline drivers (`ahs_offline` / `kcs_offline`); the web offline A/B shows P2 `callback p99 µs` | p99 ≤ 25% of the period, max ≤ 50% |
 | 3 | Worker compute time | Bridge `stages` mode (per-block mean / p99 / max per stage) | Mean ≤ 50% of the hop, max ≤ hop |
 | 4 | Live fallback ratio (P3) | `project3_live` stats `fallback_frames / (processed + fallback)` | Median ≤ 1% (reference on a non-isolated machine) |
 | 5 | Drops and rejections | Live stats `analysis_dropped`, `commands_rejected`, `input_dropped` | 0 in normal runs |

@@ -140,7 +140,7 @@ Quencher 的 Python 程序（API、網頁、CLI）只透過子程序與標準輸
 | # | 項目 | 方法 | 標準 |
 |---|---|---|---|
 | 1 | 即時安全 | 審查 callback／worker 路徑；`make test` | 無配置、鎖、I/O；測試通過 |
-| 2 | Callback 運算時間 | 離線 bridge（`ahs_bridge loop`／`kcs_bridge run`）的每次 callback 計時 `_cb_us`；網頁離線 A/B 顯示 P2 `callback p99 µs` | p99 ≤ 週期 25%，最大值 ≤ 50% |
+| 2 | Callback 運算時間 | 離線驅動程式（`ahs_offline`／`kcs_offline`）的每次 callback 計時 `_cb_us`；網頁離線 A/B 顯示 P2 `callback p99 µs` | p99 ≤ 週期 25%，最大值 ≤ 50% |
 | 3 | Worker 運算時間 | bridge `stages` 模式（各階段每 block 耗時 mean／p99／max） | 平均 ≤ hop 50%，最大 ≤ hop |
 | 4 | 即時備援比例（P3） | `project3_live` 統計 `fallback_frames / (processed + fallback)` | 中位數 ≤ 1%（未隔離機器參考值） |
 | 5 | 丟棄與拒收 | live 統計 `analysis_dropped`、`commands_rejected`、`input_dropped` | 正常執行為 0 |
