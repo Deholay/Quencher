@@ -2,7 +2,7 @@
 
 # AHS release I/O 介面規格
 
-適用：`release/ahs/`，rt-audio Project 2。對應實作：`include/rt_audio/ahs.hpp`、`registry.cpp`、`ahs-v7-c0291dd1e/processor.cpp`、`ahs-v7-split-c0291dd1e/split.cpp`；核心泛型引擎 `components/project2/include/rt_audio/project2/engine.hpp`。
+適用：`release/ahs/`，rt-audio Project 2。對應實作：`include/rt_audio/ahs.hpp`、`registry.cpp`、`ahs-v7-minphase-c0291dd1e/minphase.cpp`＋`fir_pipeline.hpp`；核心泛型引擎 `components/project2/include/rt_audio/project2/engine.hpp`。
 
 本規格分兩部分：§1 給**使用者**（呼叫端怎麼用、保證什麼）；§2 給**發布者**（新增一個 AHS 版本要交什麼）。日後 Project 3 的 release 另放 `release/<名稱>/`，沿用 §2 的目錄慣例，不共用本檔的 API。
 
@@ -115,7 +115,7 @@ rt_audio::AnalysisWorker worker(*engine, handler);
 
 每個 release 在 rt-audio 裡的輸出，必須和該 AHS commit 自己的 `LivePipeline` 用同樣呼叫順序跑出來的輸出**逐位元組相同**（同一台機器、同一個編譯器）。跨平台或跨編譯器不保證逐位元組相同。
 
-目前紀錄：`v7-c0291dd1e` 在 Apple M5／Apple clang 上，用 6 種閉迴路增益各 480,000 個樣本比對，0 個樣本不同（AHS 端 C++17 `-O3`，rt-audio 端 C++20 `-O2`）。
+最後紀錄（逐位元組相同的 `v7-c0291dd1e` 已於 2026-12-10 從目錄移除，保留在 git 歷史；目前的版本是算法變更，見 §1.7.1）：`v7-c0291dd1e` 在 Apple M5／Apple clang 上，用 6 種閉迴路增益各 480,000 個樣本比對，0 個樣本不同（AHS 端 C++17 `-O3`，rt-audio 端 C++20 `-O2`）。
 
 ### 1.7 架構說明（`architecture`）
 
@@ -130,7 +130,7 @@ rt_audio::AnalysisWorker worker(*engine, handler);
 
 split 版的佇列型別是 AHS 自己的型別，經由 `Engine<Protocol>` 走 Project 2 的 SPSC 與 worker（lock-free 行為不變）。`statistics()` 的 `analysis_dropped` 是遺失的 hop，`commands_dropped` 是 worker 重試 5 ms 仍送不進的偵測結果，`commands_applied` 是已套用的偵測筆數，`commands_late` 是其中晚到的筆數：套用時引擎已處理到該偵測所分析的 hop 之後第 2 個（含）以上的 hop，也就是至少有一個本來可以用上它的 hop 沒有用上。
 
-split 版目前紀錄（Apple M5／Apple clang，合成輸入，scratchpad 對照程式）：
+split 版最後紀錄（`v7-split-c0291dd1e`，2026-12-10 移除，保留在 git 歷史；Apple M5／Apple clang，合成輸入，scratchpad 對照程式）：
 
 - 偵測改成同步套用時，與 AHS `LivePipeline` 逐位元組相同：證明 callback 端的重組忠實。
 - 真實 worker 執行緒（callback 間隔 2.67 ms）：輸出和「固定晚一個 callback 套用」完全相同；0 遺失 hop、0 丟棄偵測。和 AHS 相比約 98% 樣本不同，相對誤差 −14 dB（無回授）到 −20 dB（嘯叫）。
@@ -140,17 +140,13 @@ split 版目前紀錄（Apple M5／Apple clang，合成輸入，scratchpad 對�
 
 | 版本 | 架構 | 與 AHS | 程式碼音訊延遲（脈衝、無回授） |
 |---|---|---|---|
-| `v7-c0291dd1e` | callback | 逐位元組相同 | 6.667 ms（frames 32：7.333 ms） |
-| `v7-split-c0291dd1e` | split | 不同（偵測晚一個 callback） | 同 v7 管線 |
-| `v7-lowlat-c0291dd1e` | callback | 不同：pump 不等滿 64 點；無回授時等於 v7 平移 2.67 ms | 4.000 ms（所有 frames） |
-| `v7-lowlat-fir-c0291dd1e` | callback | 不同：lowlat ＋ 重取樣器換成線性相位 FIR（算法變更，通過 R2 準則） | **2.146 ms**（所有 frames） |
 | `v7-minphase-c0291dd1e` | callback | 不同：lowlat-fir 的重取樣器換成振幅相同的最小相位 FIR（算法變更，通過 R2 振幅準則；通帶群延遲 0.11–0.51／0.11–0.45 ms） | **0.271 ms**（脈衝峰值，所有 frames） |
 
-`"latest"` 現在是 `v7-minphase-c0291dd1e`（`make_session` 與 `make_processor` 皆是）。
+`"latest"` 現在是 `v7-minphase-c0291dd1e`（`make_session` 與 `make_processor` 皆是）。舊版本（`v7`、`v7-split`、`v7-lowlat`、`v7-lowlat-fir` 與 AHS#14 低頻實驗版）已於 2026-12-10 移除，保留在 git 歷史；共用的 `upstream/` 與 `fir_pipeline.hpp` 現在放在 `v7-minphase` 資料夾。
 
-**實驗版本**（`Release::experimental == true`）：在 rt-audio 端修改了 upstream 演算法、AHS 還沒採納的版本。可以用名稱選擇，但**永遠不會是 `"latest"`**。目前有：`v7-minphase-phpr-c0291dd1e`、`v7-minphase-hp100-c0291dd1e`、`v7-minphase-phpr-hp100-c0291dd1e`，都是 AHS#14 低頻修正的試做，細節見 `lowfreq-patch-c0291dd1e/PROVENANCE.md`。這三個版本是 §2.3 第 4 條「不得修改 upstream 行為」的明列例外：修改只在 `lowfreq-patch-c0291dd1e/` 內，`ahs-v7-c0291dd1e/upstream/` 仍逐位元組不變。
+**實驗版本**（`Release::experimental == true`）：在 rt-audio 端修改了 upstream 演算法、AHS 還沒採納的版本。可以用名稱選擇，但**永遠不會是 `"latest"`**。目前沒有。
 
-**算法變更只在 rt-audio 時**：upstream 仍須原樣；變更放在 release 自己的轉接檔，並附設計／驗證腳本與結果（例：`ahs-v7-lowlat-fir-c0291dd1e/design_fir.py`），PROVENANCE 寫明改了哪一塊、對照哪一份 AHS 規格、哪些驗證未做。要與 AHS 逐位元組相同，指定 `v7-c0291dd1e`。
+**算法變更只在 rt-audio 時**：upstream 仍須原樣；變更放在 release 自己的轉接檔，並附設計／驗證腳本與結果（例：`ahs-v7-minphase-c0291dd1e/design_fir.py`），PROVENANCE 寫明改了哪一塊、對照哪一份 AHS 規格、哪些驗證未做。目錄裡目前沒有逐位元組相同的版本；需要時從 git 歷史還原 `v7-c0291dd1e`。
 
 ### 1.8 不在範圍內
 

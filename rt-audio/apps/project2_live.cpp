@@ -3,6 +3,8 @@
 
 #include <rt_audio/project2/portaudio_device.hpp>
 
+#include "level_meter.hpp"
+
 #include <array>
 #include <atomic>
 #include <charconv>
@@ -34,6 +36,7 @@ struct Options {
     double stats_interval_ms = 0.0; // 0 = statistics only at exit
     bool realtime_worker = true; // --worker-priority realtime|normal
     bool list_devices = false;
+    bool levels = false;
     bool help = false;
     // Howl-sweep test loop (off unless --test-band is given).
     double test_band_hz = 0.0;
@@ -67,6 +70,8 @@ void print_usage() {
         << "                         first 200 ms of input above -15 dBFS, mute and print\n"
         << "                         the onset gain (howl threshold search)\n"
         << "  --stats-interval-ms N  Also print the statistics line every N ms while running\n"
+        << "  --levels               Print \"level <input dBFS> <output dBFS>\" per 20 ms window\n"
+        << "                         (peaks of microphone input and processed output)\n"
         << "                         (default: 0 = only at exit)\n"
         << "  --worker-priority P    realtime (default) or normal: analysis worker thread\n"
         << "                         priority (macOS: device IO workgroup, else time-constraint;\n"
@@ -112,6 +117,8 @@ Options parse_options(int argc, char** argv) {
             options.help = true;
         } else if (argument == "--list-devices") {
             options.list_devices = true;
+        } else if (argument == "--levels") {
+            options.levels = true;
         } else {
             if (argument != "--input" && argument != "--output" && argument != "--channels" &&
                 argument != "--sample-rate" && argument != "--frames" && argument != "--seconds" &&
@@ -271,6 +278,25 @@ private:
     std::atomic<double> onset_gain_{-1.0};
 };
 
+// Outermost callback when --levels: meters what the device receives and plays.
+class MeteredCallback final : public rt_audio::AudioCallback {
+public:
+    MeteredCallback(rt_audio::AudioCallback& inner, rt_audio_apps::LevelMeter& meter)
+        : inner_(inner), meter_(meter) {}
+    bool process_callback(const float* input, float* output, std::uint32_t frames,
+                          rt_audio::CallbackInfo info) noexcept override {
+        if (!inner_.process_callback(input, output, frames, info)) return false;
+        meter_.observe(input, output, frames, inner_.config().channels);
+        return true;
+    }
+    const rt_audio::StreamConfig& config() const noexcept override { return inner_.config(); }
+    rt_audio::Statistics statistics() const noexcept override { return inner_.statistics(); }
+
+private:
+    rt_audio::AudioCallback& inner_;
+    rt_audio_apps::LevelMeter& meter_;
+};
+
 // Passthrough wiring in the same Session shape as the AHS releases.
 class PassthroughSession final : public rt_audio::ahs::Session {
 public:
@@ -346,8 +372,12 @@ int run(const Options& options) {
                   << (options.test_ramp_s > 0 ? ", ramp " : "")
                   << (options.test_ramp_s > 0 ? std::to_string(options.test_ramp_s) + " s" : "") << '\n';
     }
-    rt_audio::AudioCallback& callback = test_loop ? static_cast<rt_audio::AudioCallback&>(*test_loop)
-                                                  : session->callback();
+    rt_audio::AudioCallback& processed = test_loop ? static_cast<rt_audio::AudioCallback&>(*test_loop)
+                                                   : session->callback();
+    rt_audio_apps::LevelMeter meter(options.config.sample_rate);
+    MeteredCallback metered(processed, meter);
+    rt_audio::AudioCallback& callback = options.levels ? static_cast<rt_audio::AudioCallback&>(metered)
+                                                       : processed;
     rt_audio::PortAudioDevice device(callback,
                                      {options.input_device, options.output_device,
                                       options.latency_ms / 1000.0});
@@ -400,6 +430,10 @@ int run(const Options& options) {
         if (test_loop && options.test_ramp_s > 0.0 && test_loop->onset_gain() >= 0.0) {
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
             break; // threshold found; the loop is muted
+        }
+        if (options.levels) {
+            meter.print(std::cout);
+            std::cout.flush();
         }
         if (options.stats_interval_ms > 0 && std::chrono::steady_clock::now() >= next_stats) {
             print_statistics(session->callback().statistics());

@@ -21,7 +21,7 @@ from scipy.signal import group_delay, minimum_phase
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location(
-    "lowlat_fir_design", HERE.parent / "ahs-v7-lowlat-fir-c0291dd1e" / "design_fir.py")
+    "linear_design", HERE / "linear_design.py")
 base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(base)
 FS = base.FS

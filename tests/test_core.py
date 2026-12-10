@@ -25,7 +25,7 @@ from quencher.api import serve  # noqa: E402
 from quencher.service import Service  # noqa: E402
 from quencher.systems import Metric, OfflineResult, Param, System, Track  # noqa: E402
 
-# A live "engine": prints a stats line every 50 ms, final stats + exit 0 on SIGINT.
+# A live "engine": prints a stats line and a level line every 50 ms, final stats + exit 0 on SIGINT.
 FAKE_ENGINE = r"""
 import signal, sys, time
 n = 0
@@ -34,7 +34,8 @@ def stop(*_):
 signal.signal(signal.SIGINT, stop)
 print("opening device", flush=True)
 while True:
-    n += 1; print(f"callbacks={n} fallback_frames=1 processed_frames=3", flush=True); time.sleep(0.05)
+    n += 1; print(f"callbacks={n} fallback_frames=1 processed_frames=3", flush=True)
+    print(f"level -{n}.5 -40.0", flush=True); time.sleep(0.05)
 """
 
 
@@ -135,6 +136,13 @@ class ServiceTest(unittest.TestCase):
         st = self.svc.live_status()["stats"]
         self.assertGreaterEqual(st["callbacks"], 1)
         self.assertEqual(st["fallback_pct"], 25.0)
+        lv = self.svc.live_status()["levels"]
+        self.assertEqual(lv["window_ms"], 20)
+        self.assertGreaterEqual(lv["count"], 1)
+        self.assertEqual(lv["input"][0], -1.5)
+        self.assertEqual(len(lv["input"]), len(lv["output"]))
+        self.assertTrue(all(v == -40.0 for v in lv["output"]))
+        self.assertFalse(any(x.startswith("level ") for x in self.svc.live_status()["log"]))
         self.svc.live_stop()
         self.svc.live.wait(5)
         s = self.svc.live_status()

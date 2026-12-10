@@ -16,29 +16,15 @@ DEVICE_OBJECT := $(BUILD_DIR)/project2/portaudio_device.o
 DEVICE_LIBRARY := $(BUILD_DIR)/librt_audio_project2_portaudio.a
 
 # Versioned AHS releases (release/ahs/). Vendored upstream files are -isystem so
-# their warnings do not fail -Werror; the Speex prefix keeps C symbols per release.
-AHS_RELEASE := ahs-v7-c0291dd1e
-AHS_UPSTREAM := release/ahs/$(AHS_RELEASE)/upstream
+# their warnings do not fail -Werror; the Speex prefix keeps C symbols per upstream.
+# Speex resample.c stays in the library: notebook/ahs_bridge uses the upstream resampler.
+AHS_UPSTREAM := release/ahs/ahs-v7-minphase-c0291dd1e/upstream
 AHS_FLAGS := -Irelease/ahs/include -isystem $(AHS_UPSTREAM)/src -isystem $(AHS_UPSTREAM)/apps \
   -isystem $(AHS_UPSTREAM)/third_party/speexdsp \
   -DOUTSIDE_SPEEX -DRANDOM_PREFIX=rt_audio_ahs_v7_c0291dd1e_speex -DFLOATING_POINT
-# Experimental low-frequency releases (AHS#14): same upstream, but the patched
-# detector.h / engine.h in lowfreq-patch-c0291dd1e/src come first on the path;
-# upstream src/ahs is added so the patched headers find the unchanged siblings.
-AHS_LOWFREQ_OBJECTS := $(BUILD_DIR)/release/ahs/ahs-v7-minphase-phpr-c0291dd1e/phpr.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-hp100-c0291dd1e/hp100.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-phpr-hp100-c0291dd1e/phpr_hp100.o
-$(AHS_LOWFREQ_OBJECTS): AHS_FLAGS := -Irelease/ahs/include -isystem release/ahs/lowfreq-patch-c0291dd1e/src \
-  -isystem $(AHS_UPSTREAM)/src -isystem $(AHS_UPSTREAM)/src/ahs -isystem $(AHS_UPSTREAM)/apps \
-  -isystem $(AHS_UPSTREAM)/third_party/speexdsp \
-  -DOUTSIDE_SPEEX -DRANDOM_PREFIX=rt_audio_ahs_v7_c0291dd1e_speex -DFLOATING_POINT
-AHS_OBJECTS := $(BUILD_DIR)/release/ahs/registry.o $(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/processor.o \
-  $(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/resample.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-split-c0291dd1e/split.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-c0291dd1e/lowlat.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-lowlat-fir-c0291dd1e/fir.o \
-  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/minphase.o \
-  $(AHS_LOWFREQ_OBJECTS)
+AHS_OBJECTS := $(BUILD_DIR)/release/ahs/registry.o \
+  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/upstream/resample.o \
+  $(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/minphase.o
 AHS_LIBRARY := $(BUILD_DIR)/librt_audio_ahs.a
 
 .PHONY: all component test live
@@ -87,7 +73,7 @@ $(BUILD_DIR)/release/ahs/%.o: release/ahs/%.cpp
 	@mkdir -p "$(dir $@)"
 	$(CXX) $(CPPFLAGS) $(AHS_FLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(BUILD_DIR)/release/ahs/$(AHS_RELEASE)/resample.o: $(AHS_UPSTREAM)/third_party/speexdsp/resample.c
+$(BUILD_DIR)/release/ahs/ahs-v7-minphase-c0291dd1e/upstream/resample.o: $(AHS_UPSTREAM)/third_party/speexdsp/resample.c
 	@mkdir -p "$(dir $@)"
 	$(CC) $(AHS_FLAGS) -O2 -g -c $< -o $@
 

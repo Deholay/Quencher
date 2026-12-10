@@ -77,6 +77,7 @@ public:
 struct CallbackContext {
     Engine& engine;
     std::uint32_t channels;
+    CallbackObserver* observer;
     std::atomic<bool> aborted{false};
 };
 static_assert(std::atomic<bool>::is_always_lock_free);
@@ -96,6 +97,10 @@ int audio_callback(const void* input, void* output, unsigned long frames,
     if (frames <= std::numeric_limits<std::uint32_t>::max() &&
         context.engine.process_callback(static_cast<const float*>(input), static_cast<float*>(output),
                                         static_cast<std::uint32_t>(frames), info)) {
+        if (context.observer != nullptr) {
+            context.observer->on_callback(static_cast<const float*>(input), static_cast<const float*>(output),
+                                          static_cast<std::uint32_t>(frames), context.channels);
+        }
         return paContinue;
     }
     // PortAudio owns an output buffer of exactly frames * channels samples.
@@ -143,7 +148,7 @@ struct PortAudioDevice::Impl {
     DeviceStreamInfo information;
 
     Impl(Engine& engine, DeviceSelection selection)
-        : context{engine, engine.config().channels} {
+        : context{engine, engine.config().channels, selection.observer} {
         const auto& config = engine.config();
         auto input = device_parameters(selection.input_device, true, config.channels);
         auto output = device_parameters(selection.output_device, false, config.channels);

@@ -70,11 +70,15 @@ def _bridge(bridge, *args, timeout=600):
 
 DEVICE_RE = re.compile(r"^(\d+): (.*) \[(.*)\] input=(\d+) output=(\d+) default_rate=(\S+)(.*)$")
 
+# Only the devices are user choices. Everything else is fixed to the tested setup
+# (see FIXED_ARGS): 32 frames/callback, 1 ms device buffer request (engine default),
+# run until stopped, level lines for the console waveform.
 COMMON_PARAMS = (
     Param("input", "輸入裝置", "device_in", 0, 255, help="PortAudio device index"),
     Param("output", "輸出裝置", "device_out", 0, 255, help="PortAudio device index"),
-    Param("seconds", "秒數", "float", 0, 86400, 0, 1, "0 = 一直執行，直到按停止"),
 )
+FRAMES = 32
+FIXED_ARGS = ("--seconds", "0", "--frames", str(FRAMES), "--levels")
 
 
 class _RtAudio(System):
@@ -109,7 +113,7 @@ class _RtAudio(System):
     def live_command(self, release, values):
         with _build_lock:  # rebuild a stale live binary before spawning it
             _make(str(self.live_path.relative_to(ROOT)))
-        argv = [str(self.live_path), "--stats-interval-ms", "250", "--processor", release]
+        argv = [str(self.live_path), "--stats-interval-ms", "250", "--processor", release, *FIXED_ARGS]
         for key, v in values.items():
             argv += [f"--{key}", str(v)]
         return argv
@@ -149,12 +153,13 @@ class P2(_RtAudio):
                                   f"{sc['step_s']:.0f} s，播放喇叭輸出")
 
     def live_params(self, release):
-        return [*COMMON_PARAMS,
-                Param("frames", "frames/callback", "int", 1, 2048, 32, 1,
-                      "預設 32（實機測試用值；引擎本身預設 128）"),
-                Param("gain", "輸出增益", "float", 0, 1, 0.1, 0.05, "AHS output gain"),
-                Param("latency", "裝置延遲 ms", "float", 0.1, 1000, None, 0.1,
-                      "向裝置要求的緩衝；留空 = 1 ms，由裝置調整到它的最小值")]
+        return list(COMMON_PARAMS)
+
+    def live_command(self, release, values):
+        argv = super().live_command(release, values)
+        if release != "passthrough":
+            argv += ["--gain", "1"]  # unity, as passthrough: same level, as in the howl sweep
+        return argv
 
     def metrics(self):
         return [Metric("callbacks", "callbacks"), Metric("frames", "frames"),
@@ -173,8 +178,7 @@ class P3(_RtAudio):
     live_binary = "project3_live"
     release_glob = "release/kcs/kcs-*"
     release_prefix = ""
-    HOP = 32             # = project3_live KCS default, so offline A/B matches a default live run
-    KCS_MAX_FRAMES = 128  # KCS releases reject larger callbacks/hops
+    HOP = FRAMES  # offline hop = live callback/hop, so offline A/B matches a live run
 
     def sources(self):
         if not P3_SOURCES.is_dir():
@@ -201,16 +205,12 @@ class P3(_RtAudio):
         return OfflineResult(tracks, note=f"hop {self.HOP} frames（同即時預設）；輸出已依固定延遲對齊輸入")
 
     def live_params(self, release):
-        kcs = release != "passthrough"
-        hi = self.KCS_MAX_FRAMES if kcs else 2048
-        return [*COMMON_PARAMS,
-                Param("frames", "frames/callback", "int", 1, hi, None, 1,
-                      f"KCS 預設 {self.HOP}，上限 {hi}；hop 跟隨 callback" if kcs else "engine default 128")]
+        return list(COMMON_PARAMS)
 
     def live_command(self, release, values):
         argv = super().live_command(release, values)
-        if release != "passthrough" and "frames" in values:
-            argv += ["--block-frames", str(values["frames"])]  # KCS hop = callback, as offline
+        if release != "passthrough":
+            argv += ["--block-frames", str(FRAMES)]  # KCS hop = callback, as offline
         return argv
 
     def metrics(self):

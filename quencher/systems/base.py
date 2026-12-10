@@ -79,6 +79,7 @@ class Metric:
 
 
 STATS_RE = re.compile(r"(\w+)=(-?\d+(?:\.\d+)?)")
+LEVEL_WINDOW_MS = 20  # one "level" line per window (rt-audio *_live --levels)
 
 
 class System:
@@ -128,6 +129,17 @@ class System:
         if not line.startswith("callbacks="):
             return None
         return {k: (float(v) if "." in v else int(v)) for k, v in STATS_RE.findall(line)}
+
+    def parse_level(self, line: str):
+        """Return (input_dbfs, output_dbfs) if `line` is a level line, else None.
+        Default format: 'level -23.1 -40.5', one per LEVEL_WINDOW_MS (rt-audio *_live --levels)."""
+        if not line.startswith("level "):
+            return None
+        try:
+            a, b = line.split()[1:3]
+            return float(a), float(b)
+        except ValueError:
+            return None
 
     def derive(self, stats: dict) -> dict:
         """Extra computed stats (e.g. ratios) merged into each stats update."""

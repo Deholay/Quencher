@@ -147,8 +147,6 @@ def main():
     rows, power_lost = [], False
     for rel in RELEASES:
         for pc in PACINGS:
-            if pc == "fast" and rel == "v7-split-c0291dd1e":
-                continue  # split's worker must keep up in real time
             for f in FRAMES:
                 for rep in range(REPS):
                     r = ahs_rt.run_loop(rel, src, path, -20.0, 6.0, 4.0, frames=f, pacing=pc)

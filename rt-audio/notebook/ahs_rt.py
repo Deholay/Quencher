@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]           # rt-audio/
 BUILD = ROOT / "build" / "notebook"
 OUT = ROOT / "notebook" / "out"
 BRIDGE = BUILD / "ahs_bridge"
-UPSTREAM = ROOT / "release/ahs/ahs-v7-c0291dd1e/upstream"
+UPSTREAM = ROOT / "release/ahs/ahs-v7-minphase-c0291dd1e/upstream"
 FS = 48000
 
 
@@ -50,9 +50,7 @@ def _run(*args, timeout=600):
 
 def releases():
     """Registered AHS releases (order = release/ahs/registry.cpp)."""
-    return ["v7-c0291dd1e", "v7-lowlat-c0291dd1e", "v7-lowlat-fir-c0291dd1e", "v7-minphase-c0291dd1e",
-            "v7-minphase-phpr-c0291dd1e", "v7-minphase-hp100-c0291dd1e", "v7-minphase-phpr-hp100-c0291dd1e",
-            "v7-split-c0291dd1e"]
+    return ["v7-minphase-c0291dd1e"]
 
 
 def load_example(path=None, seconds=12.0):

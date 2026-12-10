@@ -36,8 +36,7 @@ Base URL：`http://127.0.0.1:8765/api/v1`。請求與回應皆為 JSON（UTF-8�
   "live_params": {
     "kcs-v23-ce6237c12": [
       {"key": "input", "label": "輸入裝置", "kind": "device_in", "lo": 0, "hi": 255},
-      {"key": "seconds", "label": "秒數", "kind": "float", "lo": 0, "hi": 86400, "default": 0, "step": 1},
-      {"key": "frames", "label": "frames/callback", "kind": "int", "lo": 1, "hi": 128, "step": 1}
+      {"key": "output", "label": "輸出裝置", "kind": "device_out", "lo": 0, "hi": 255}
     ]
   },
   "metrics": [{"key": "fallback_pct", "label": "備援比例", "tone": "warn", "unit": "%", "rate": false}]
@@ -66,13 +65,16 @@ Base URL：`http://127.0.0.1:8765/api/v1`。請求與回應皆為 JSON（UTF-8�
 ### `GET /live`
 ```json
 {"running": true, "exit_code": null, "elapsed_s": 3.4,
- "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"seconds": 0}},
+ "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"input": 1, "output": 1}},
  "stats": {"callbacks": 5120, "processed_frames": 163840, "fallback_frames": 0, "fallback_pct": 0.0, "t": 3.25},
- "log": ["引擎輸出中不是統計行的內容"]}
+ "log": ["引擎輸出中不是統計行的內容"],
+ "levels": {"window_ms": 20, "count": 170, "input": [-31.2, -12.4, ...], "output": [-31.5, -27.9, ...]}}
 ```
 
+`levels`：這次執行最近 10 秒，每 `window_ms` 一組峰值（dBFS，下限 −100）：麥克風 `input` 與處理後 `output`。`count` 是這次執行累計的窗數，用來判斷哪些是新值。引擎以 `level <input> <output>` 行輸出（`--levels`）。
+
 ### `POST /live/start`
-`{"system": "p2", "release": "v7-c0291dd1e", "params": {"input": 1, "output": 2, "seconds": 30, "gain": 0.1}}` → 回應格式同 `GET /live`。同一時間只能有一個即時執行（已在執行時回 500）。
+`{"system": "p2", "release": "v7-minphase-c0291dd1e", "params": {"input": 1, "output": 1}}` → 回應格式同 `GET /live`。同一時間只能有一個即時執行（已在執行時回 500）。rt-audio 的系統只接受 `input`、`output`；frames（32）、裝置緩衝（1 ms）、執行到停止、P2 的輸出增益 1 都是固定的。
 
 ### `POST /live/stop`
 Body 為 `{}`。送出 SIGINT，引擎印出最終統計後結束。回應格式同 `GET /live`。
