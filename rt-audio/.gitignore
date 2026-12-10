@@ -1,0 +1,6 @@
+/build*/
+/tmp/
+
+/notebook/out/
+.DS_Store
+
