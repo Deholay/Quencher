@@ -78,7 +78,7 @@ Open `http://127.0.0.1:8765`. The server binds to 127.0.0.1 only and is not reac
 
 - **Top switch**: P2 howling / P3 key-click; the top-right button toggles light/dark.
 - **Offline A/B**: pick a source and releases → Run. One waveform per release; click a waveform to seek, `1`–`9` switch release keeping the play position, `Space` play/pause. On P2 the red line marks the loop-gain step.
-- **Live**: pick a release, input/output devices and parameters → Start. Cards refresh the engine counters every 250 ms; expand "Engine output" for raw messages. **Use headphones**: with speakers you may get real howling.
+- **Live**: pick a release, input/output devices and parameters → Start. It runs until **Stop** (seconds = 0, the default; set a number for a timed run). Cards refresh the engine counters every 250 ms; expand "Engine output" for raw messages. **Use headphones**: with speakers you may get real howling, and P3 sends the input straight to the output at unity gain.
 
 ## Command line
 
@@ -86,10 +86,21 @@ Open `http://127.0.0.1:8765`. The server binds to 127.0.0.1 only and is not reac
 python3 -m quencher systems                 # systems, releases, input cases, live params
 python3 -m quencher devices                 # audio devices
 python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-v23-ce6237c12 --out ./ab
-python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 2 --seconds 30
+python3 -m quencher live p2 v7-minphase-c0291dd1e --input 1 --output 2 --gain 0.08   # until Ctrl-C
+python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 2 --seconds 30       # timed run
 ```
 
-Every command supports `--json` for scripting; `quencher <command> --help` lists all options.
+Every command supports `--json` for scripting; `quencher <command> --help` lists all options. Device indices change when devices are plugged or unplugged: check `devices` before a live run.
+
+### Live defaults
+
+| Parameter | Default | Note |
+|---|---|---|
+| `seconds` | 0 | 0 = run until stopped (Ctrl-C / Stop) |
+| `frames` (P2) | 32 | The engine's own default is 128; raise to 64 or 128 if the device glitches |
+| `latency` (P2) | empty = 1 ms | Device buffering request; the host clamps it to the device minimum. PortAudio's own default is much larger (ZOOM H4essential: 26.4 ms round trip vs 13.0 ms at 32 frames) |
+
+The device round trip is measured with `rt-audio/build/loopback_latency` (output → cable or air → input); see [rt-audio/README.md](rt-audio/README.md).
 
 ## Tests
 

@@ -87,19 +87,24 @@ make live
 ./build/project2_live --list-devices
 ./build/project2_live --input 0 --output 1 --channels 1 --sample-rate 48000 --frames 128 --seconds 10
 ./build/project2_live --processor v7-c0291dd1e --gain 0.1 --frames 64 --latency 3
+./build/project2_live --processor latest --gain 0.08 --frames 32 --seconds 0   # until Ctrl-C
+./build/loopback_latency --list
+./build/loopback_latency --device 0 --frames 32 --in-channel 1               # round trip over cable/air
 ```
 
 | opt | |
 |---|---|
 | `--processor` | `passthrough` (def) / `latest` / release. `latest` = minphase now. Bit-exact = `v7-c0291dd1e` |
 | `--gain` | 0..1, def 0.1 (−20 dB, = AHS) |
-| `--latency MS` | dev buffer req, 0<x≤1000; def = dev low; actual printed |
+| `--latency MS` | dev buffer req, 0<x≤1000; def = 1 ms, host clamps to dev min (PortAudio's `defaultLow*Latency` was far larger: H4essential 26.4 → 13.0 ms RTT @32); actual printed. Same default on `project3_live` |
+| `--seconds N` | ≤86400; 0 = until Ctrl-C. Same on `project3_live` |
+| `--test-band HZ`, `--test-gain G`, `--test-ramp-s S` | measurement only, off by def: band-pass (Q 4) + extra gain after the processor, forcing the howl near HZ; with a ramp, mutes on the first 200 ms > −15 dBFS input and prints `TEST onset_gain=` (howl threshold). See `--help` |
 | `--worker-priority` | `realtime` (def) / `normal`. Worker thread only, never the cb. macOS: time-constraint (period = cb; computation ≥50 µs) + join input dev IO workgroup; Linux: SCHED_FIFO. Fail → warning, normal priority, same behaviour. Printed as `Worker priority: workgroup\|time_constraint\|sched_fifo\|none`. Same flag on `project3_live` (period = hop). |
 | `--frames` | 1..2048 |
 
 - AHS ⇒ 48000 Hz. Passthrough ⇒ headphones. Speakers + AHS = real loop, start quiet.
 - Bootstrap: PortAudio 19.7.0 + SHA-256 → `build/portaudio`. Needs net, curl, tar, make, cc, `pkg-config` (or `PORTAUDIO_CFLAGS`/`PORTAUDIO_LIBS`). Linux: host API dev pkg. Verified macOS arm64.
-- Printed latency = dev-reported ≠ acoustic RTT ≠ E2E ≤10 ms proof.
+- Printed latency = dev-reported ≠ acoustic RTT ≠ E2E ≤10 ms proof. Measure RTT with `loopback_latency`: 20 ms chirp on output ch 1, cross-correlated on one input ch; `--frames`, `--in-channel`, `--level-dbfs`, `--suggested-ms`. H4essential reports 8.04 ms less than measured at every buffer size.
 - Stale `build/portaudio/.pc` (old path) breaks `make live` → rerun bootstrap.
 
 CMake:

@@ -73,7 +73,7 @@ DEVICE_RE = re.compile(r"^(\d+): (.*) \[(.*)\] input=(\d+) output=(\d+) default_
 COMMON_PARAMS = (
     Param("input", "輸入裝置", "device_in", 0, 255, help="PortAudio device index"),
     Param("output", "輸出裝置", "device_out", 0, 255, help="PortAudio device index"),
-    Param("seconds", "秒數", "float", 1, 3600, 60, 1, "run duration"),
+    Param("seconds", "秒數", "float", 0, 86400, 0, 1, "0 = 一直執行，直到按停止"),
 )
 
 
@@ -150,9 +150,11 @@ class P2(_RtAudio):
 
     def live_params(self, release):
         return [*COMMON_PARAMS,
-                Param("frames", "frames/callback", "int", 1, 2048, None, 1, "engine default 128"),
+                Param("frames", "frames/callback", "int", 1, 2048, 32, 1,
+                      "預設 32（實機測試用值；引擎本身預設 128）"),
                 Param("gain", "輸出增益", "float", 0, 1, 0.1, 0.05, "AHS output gain"),
-                Param("latency", "裝置延遲 ms", "float", 0.1, 1000, None, 0.1, "device buffering request")]
+                Param("latency", "裝置延遲 ms", "float", 0.1, 1000, None, 0.1,
+                      "向裝置要求的緩衝；留空 = 1 ms，由裝置調整到它的最小值")]
 
     def metrics(self):
         return [Metric("callbacks", "callbacks"), Metric("frames", "frames"),

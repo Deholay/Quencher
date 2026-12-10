@@ -34,6 +34,7 @@ struct Options {
     double interval_ms = 500.0;
     double level_dbfs = -18.0;
     double search_ms = 200.0;
+    double suggested_ms = 1.0; // as the live apps; <0: PortAudio defaultLow*Latency
 };
 
 struct State {
@@ -79,7 +80,9 @@ int callback(const void* in, void* out, unsigned long frames, const PaStreamCall
         "  --trials N             chirps (default 20)\n"
         "  --interval-ms X        chirp spacing (default 500)\n"
         "  --level-dbfs X         chirp peak (default -18)\n"
-        "  --sample-rate HZ       (default 48000)\n");
+        "  --sample-rate HZ       (default 48000)\n"
+        "  --suggested-ms X       PortAudio suggested latency, both directions\n"
+        "                         (default 1, as the live apps; -1 = PortAudio device default)\n");
     std::exit(code);
 }
 
@@ -115,6 +118,7 @@ int main(int argc, char** argv) {
         else if (a == "--interval-ms") opt.interval_ms = arg_number(i, argc, argv);
         else if (a == "--level-dbfs") opt.level_dbfs = arg_number(i, argc, argv);
         else if (a == "--sample-rate") opt.sample_rate = arg_number(i, argc, argv);
+        else if (a == "--suggested-ms") opt.suggested_ms = arg_number(i, argc, argv);
         else usage(2);
     }
     if (Pa_Initialize() != paNoError) { std::fprintf(stderr, "Pa_Initialize failed\n"); return 1; }
@@ -153,8 +157,10 @@ int main(int argc, char** argv) {
     s.out_channels = std::min(dev->maxOutputChannels, 2);
     s.in_channel = opt.in_channel;
 
-    PaStreamParameters ip{opt.device, s.in_channels, paFloat32, dev->defaultLowInputLatency, nullptr};
-    PaStreamParameters op{opt.device, s.out_channels, paFloat32, dev->defaultLowOutputLatency, nullptr};
+    const double sin = opt.suggested_ms >= 0 ? opt.suggested_ms / 1000.0 : dev->defaultLowInputLatency;
+    const double sout = opt.suggested_ms >= 0 ? opt.suggested_ms / 1000.0 : dev->defaultLowOutputLatency;
+    PaStreamParameters ip{opt.device, s.in_channels, paFloat32, sin, nullptr};
+    PaStreamParameters op{opt.device, s.out_channels, paFloat32, sout, nullptr};
     PaStream* stream = nullptr;
     PaError e = Pa_OpenStream(&stream, &ip, &op, fs, opt.frames, paClipOff, callback, &s);
     if (e != paNoError) { std::fprintf(stderr, "Pa_OpenStream: %s\n", Pa_GetErrorText(e)); return 1; }

@@ -85,9 +85,13 @@ def cmd_live(svc, a):
     s = svc.live_start(a.system, a.release, params)
     print(f"live {a.system} {a.release} {s['meta']['params']}  (Ctrl-C 停止)", file=sys.stderr)
     signal.signal(signal.SIGINT, lambda *_: svc.live_stop())
-    last = None
+    last, shown = None, 0
     while True:
         s = svc.live_status()
+        log = s["log"]  # engine header/warnings, shown as they arrive (bounded buffer)
+        if len(log) > shown:
+            print("\n".join(log[shown:]), file=sys.stderr, flush=True)
+        shown = len(log)
         st = s["stats"]
         if st and st is not last and not a.json:
             print("  ".join(f"{k}={v}" for k, v in st.items()), flush=True)
@@ -99,8 +103,8 @@ def cmd_live(svc, a):
         time.sleep(1.0)
     svc.live.wait(5)
     s = svc.live_status()
-    if s["log"]:
-        print("\n".join(s["log"]), file=sys.stderr)
+    if len(s["log"]) > shown:
+        print("\n".join(s["log"][shown:]), file=sys.stderr)
     return s["exit_code"] or 0
 
 

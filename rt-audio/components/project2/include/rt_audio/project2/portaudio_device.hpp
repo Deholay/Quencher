@@ -13,8 +13,8 @@ class AudioCallback;
 struct DeviceSelection {
     int input_device = -1; // -1 selects the system default
     int output_device = -1;
-    // Device buffering request in seconds, applied to both directions; 0 uses
-    // each device's default low latency. PortAudio may round it; read the
+    // Device buffering request in seconds, applied to both directions; 0 asks
+    // for 1 ms, which the host clamps to the device minimum. PortAudio may round it; read the
     // result from DeviceStreamInfo::input_latency / output_latency.
     double suggested_latency = 0.0;
 };

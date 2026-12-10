@@ -87,19 +87,24 @@ make live
 ./build/project2_live --list-devices
 ./build/project2_live --input 0 --output 1 --channels 1 --sample-rate 48000 --frames 128 --seconds 10
 ./build/project2_live --processor v7-c0291dd1e --gain 0.1 --frames 64 --latency 3
+./build/project2_live --processor latest --gain 0.08 --frames 32 --seconds 0   # 執行到 Ctrl-C
+./build/loopback_latency --list
+./build/loopback_latency --device 0 --frames 32 --in-channel 1               # 經線材或空氣的往返延遲
 ```
 
 | 選項 | |
 |---|---|
 | `--processor` | `passthrough`（預設）／`latest`／release 名稱。目前 `latest` = minphase。位元相同版本 = `v7-c0291dd1e` |
 | `--gain` | 0..1，預設 0.1（−20 dB，同 AHS） |
-| `--latency MS` | 裝置緩衝請求，0<x≤1000；預設為裝置低延遲；實際值會印出 |
+| `--latency MS` | 裝置緩衝請求，0<x≤1000；預設 1 ms，由系統調整到裝置最小值（PortAudio 的 `defaultLow*Latency` 大很多：H4essential 往返 26.4 → 13.0 ms @32）；實際值會印出。`project3_live` 預設相同 |
+| `--seconds N` | ≤86400；0 = 執行到 Ctrl-C。`project3_live` 相同 |
+| `--test-band HZ`、`--test-gain G`、`--test-ramp-s S` | 僅量測用，預設關閉：在 processor 後加帶通（Q 4）與額外增益，強迫嘯叫在 HZ 附近；加上斜坡時，輸入超過 −15 dBFS 達 200 ms 就靜音並印出 `TEST onset_gain=`（嘯叫門檻）。見 `--help` |
 | `--worker-priority` | `realtime`（預設）／`normal`。只作用於 worker，從不改 callback。macOS：time-constraint（period = callback；computation ≥50 µs）＋加入輸入裝置的 IO workgroup；Linux：SCHED_FIFO。失敗 → 警告、一般優先權、行為不變。印出為 `Worker priority: workgroup\|time_constraint\|sched_fifo\|none`。`project3_live` 有相同選項（period = hop）。 |
 | `--frames` | 1..2048 |
 
 - AHS 需 48000 Hz。直通請用耳機。喇叭＋AHS 是真實回授迴路，請從小音量開始。
 - Bootstrap：PortAudio 19.7.0＋SHA-256 驗證 → `build/portaudio`。需要網路、curl、tar、make、cc、`pkg-config`（或 `PORTAUDIO_CFLAGS`／`PORTAUDIO_LIBS`）。Linux 需 host API 開發套件。已在 macOS arm64 驗證。
-- 印出的延遲 = 裝置回報值，不等於聲學往返時間，也不能證明端到端 ≤10 ms。
+- 印出的延遲 = 裝置回報值，不等於聲學往返時間，也不能證明端到端 ≤10 ms。往返延遲用 `loopback_latency` 量：輸出 ch 1 送 20 ms chirp，對一個輸入聲道做互相關；選項 `--frames`、`--in-channel`、`--level-dbfs`、`--suggested-ms`。H4essential 在每種 buffer 下的回報值都比實測少 8.04 ms。
 - `build/portaudio/.pc` 若殘留舊路徑會讓 `make live` 失敗 → 重跑 bootstrap。
 
 CMake：

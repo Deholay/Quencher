@@ -36,7 +36,7 @@ What each system offers; the web UI and the CLI are built from this.
   "live_params": {
     "kcs-v23-ce6237c12": [
       {"key": "input", "label": "輸入裝置", "kind": "device_in", "lo": 0, "hi": 255},
-      {"key": "seconds", "label": "秒數", "kind": "float", "lo": 1, "hi": 3600, "default": 60, "step": 1},
+      {"key": "seconds", "label": "秒數", "kind": "float", "lo": 0, "hi": 86400, "default": 0, "step": 1},
       {"key": "frames", "label": "frames/callback", "kind": "int", "lo": 1, "hi": 128, "step": 1}
     ]
   },
@@ -66,7 +66,7 @@ Runs are serialized; each run overwrites the previous WAVs of that system. `url`
 ### `GET /live`
 ```json
 {"running": true, "exit_code": null, "elapsed_s": 3.4,
- "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"seconds": 60}},
+ "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"seconds": 0}},
  "stats": {"callbacks": 5120, "processed_frames": 163840, "fallback_frames": 0, "fallback_pct": 0.0, "t": 3.25},
  "log": ["engine output lines that are not stats"]}
 ```
