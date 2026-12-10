@@ -94,6 +94,13 @@ double arg_number(int& i, int argc, char** argv) {
     return v;
 }
 
+// Whole number in [lo, hi]: checked before the cast (an out-of-range double -> int is UB).
+long arg_int(int& i, int argc, char** argv, long lo, long hi) {
+    const double v = arg_number(i, argc, argv);
+    if (v != std::floor(v) || v < static_cast<double>(lo) || v > static_cast<double>(hi)) usage(2);
+    return static_cast<long>(v);
+}
+
 void list_devices() {
     for (int i = 0; i < Pa_GetDeviceCount(); ++i) {
         const PaDeviceInfo* d = Pa_GetDeviceInfo(i);
@@ -111,15 +118,21 @@ int main(int argc, char** argv) {
         const std::string a = argv[i];
         if (a == "--help") usage(0);
         else if (a == "--list") list = true;
-        else if (a == "--device") opt.device = static_cast<int>(arg_number(i, argc, argv));
-        else if (a == "--frames") opt.frames = static_cast<unsigned long>(arg_number(i, argc, argv));
-        else if (a == "--in-channel") opt.in_channel = static_cast<int>(arg_number(i, argc, argv)) - 1;
-        else if (a == "--trials") opt.trials = static_cast<int>(arg_number(i, argc, argv));
+        else if (a == "--device") opt.device = static_cast<int>(arg_int(i, argc, argv, 0, 4096));
+        else if (a == "--frames") opt.frames = static_cast<unsigned long>(arg_int(i, argc, argv, 1, 4096));
+        else if (a == "--in-channel") opt.in_channel = static_cast<int>(arg_int(i, argc, argv, 1, 1024)) - 1;
+        else if (a == "--trials") opt.trials = static_cast<int>(arg_int(i, argc, argv, 1, 1000));
         else if (a == "--interval-ms") opt.interval_ms = arg_number(i, argc, argv);
         else if (a == "--level-dbfs") opt.level_dbfs = arg_number(i, argc, argv);
         else if (a == "--sample-rate") opt.sample_rate = arg_number(i, argc, argv);
         else if (a == "--suggested-ms") opt.suggested_ms = arg_number(i, argc, argv);
         else usage(2);
+    }
+    // The recording buffer is sized from these: keep it bounded (<= 1 h at <= 384 kHz).
+    if (!(opt.sample_rate >= 8000.0 && opt.sample_rate <= 384000.0) ||
+        1.5 + opt.trials * opt.interval_ms / 1000.0 > 3600.0 ||
+        opt.suggested_ms > 1000.0 || opt.level_dbfs < -120.0) {
+        usage(2);
     }
     if (Pa_Initialize() != paNoError) { std::fprintf(stderr, "Pa_Initialize failed\n"); return 1; }
     struct Term { ~Term() { Pa_Terminate(); } } term;

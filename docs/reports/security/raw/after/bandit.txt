@@ -1,4 +1,9 @@
-Run started:2026-12-10 09:32:21.202456+00:00
+[main]	INFO	profile include tests: None
+[main]	INFO	profile exclude tests: None
+[main]	INFO	cli include tests: None
+[main]	INFO	cli exclude tests: None
+[main]	INFO	running on Python 3.13.18
+Run started:2026-12-10 15:08:59.978945+00:00
 
 Test results:
 >> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
@@ -15,11 +20,11 @@ Test results:
    Severity: Low   Confidence: High
    CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
-   Location: quencher/service.py:131:24
-130	            self._reset({"system": system.id, "release": release, "params": values})
-131	            self.proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-132	                                         stdin=subprocess.DEVNULL, text=True, bufsize=1)
-133	            threading.Thread(target=self._pump, args=(self.proc, system), daemon=True).start()
+   Location: quencher/service.py:135:24
+134	            self._reset({"system": system.id, "release": release, "params": values})
+135	            self.proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+136	                                         stdin=subprocess.DEVNULL, text=True, bufsize=1)
+137	            threading.Thread(target=self._pump, args=(self.proc, system), daemon=True).start()
 
 --------------------------------------------------
 >> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
@@ -66,15 +71,15 @@ Test results:
    Severity: Low   Confidence: High
    CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
    More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
-   Location: quencher/systems/rtaudio.py:97:12
-96	    def devices(self):
-97	        r = subprocess.run([str(self.live_path), "--list-devices"], capture_output=True, text=True, timeout=20)
-98	        if r.returncode:
+   Location: quencher/systems/rtaudio.py:101:12
+100	    def devices(self):
+101	        r = subprocess.run([str(self.live_path), "--list-devices"], capture_output=True, text=True, timeout=20)
+102	        if r.returncode:
 
 --------------------------------------------------
 
 Code scanned:
-	Total lines of code: 1094
+	Total lines of code: 1191
 	Total lines skipped (#nosec): 0
 	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
 

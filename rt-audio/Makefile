@@ -29,7 +29,7 @@ AHS_LIBRARY := $(BUILD_DIR)/librt_audio_ahs.a
 
 .PHONY: all component test live
 all: $(BUILD_DIR)/project2_sim $(BUILD_DIR)/project2_tests $(BUILD_DIR)/project3_sim $(BUILD_DIR)/project3_tests $(AHS_LIBRARY) \
-  $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_v23_equiv
+  $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_v23_equiv $(BUILD_DIR)/level_meter_tests
 component: $(CORE_LIBRARY) $(BUILD_DIR)/librt_audio_project3.a $(AHS_LIBRARY) $(BUILD_DIR)/librt_audio_kcs.a
 
 $(BUILD_DIR)/project2/%.o: $(COMPONENT_DIR)/src/%.cpp
@@ -45,7 +45,12 @@ $(BUILD_DIR)/project2_sim: apps/project2_sim.cpp $(CORE_LIBRARY)
 $(BUILD_DIR)/project2_tests: $(COMPONENT_DIR)/tests/project2_tests.cpp $(CORE_LIBRARY)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
+$(BUILD_DIR)/level_meter_tests: apps/tests/level_meter_tests.cpp apps/level_meter.hpp
+	@mkdir -p "$(dir $@)"
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(LDFLAGS) -o $@
+
 test: all
+	./$(BUILD_DIR)/level_meter_tests
 	./$(BUILD_DIR)/project2_tests
 	./$(BUILD_DIR)/project2_sim
 	./$(BUILD_DIR)/project3_tests

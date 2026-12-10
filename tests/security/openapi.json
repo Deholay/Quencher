@@ -31,7 +31,7 @@
           "properties": {
             "system": {"type": "string", "example": "p3"},
             "release": {"type": "string", "example": "passthrough"},
-            "params": {"type": "object", "properties": {"seconds": {"type": "number", "example": 1}}}
+            "params": {"type": "object", "properties": {"input": {"type": "integer", "example": 0}, "output": {"type": "integer", "example": 0}}}
           }
         }}}},
         "responses": {"200": {"description": "live status"}, "400": {"description": "bad input"}, "500": {"description": "engine failure"}}

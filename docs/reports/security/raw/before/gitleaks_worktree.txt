@@ -1,0 +1,9 @@
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+[90m3:06PM[0m [32mINF[0m [1mscanned ~23045553 bytes (23.05 MB) in 6.46s[0m
+[90m3:06PM[0m [32mINF[0m [1mno leaks found[0m

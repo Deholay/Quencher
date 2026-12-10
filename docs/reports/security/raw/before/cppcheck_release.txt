@@ -1,4 +1,3 @@
-rt-audio/release/ahs/ahs-v7-split-c0291dd1e/split.cpp:56:34: style: struct member 'Protocol::tap_capacity' is never used. [unusedStructMember]
 rt-audio/release/kcs/kcs-v23-ce6237c12/pipeline.cpp:464:18: style: Local variable 'core' shadows outer function [shadowFunction]
 rt-audio/release/kcs/kcs-v23-ce6237c12/pipeline.cpp:218:34: style: Consider using std::transform algorithm instead of a raw loop. [useStlAlgorithm]
 rt-audio/release/kcs/kcs-v23-ce6237c12/pipeline.cpp:92:50: style: Variable 's' is assigned a value that is never used. [unreadVariable]

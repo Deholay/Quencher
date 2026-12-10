@@ -80,6 +80,7 @@ class Metric:
 
 STATS_RE = re.compile(r"(\w+)=(-?\d+(?:\.\d+)?)")
 LEVEL_WINDOW_MS = 20  # one "level" line per window (rt-audio *_live --levels)
+LEVEL_MIN_DB, LEVEL_MAX_DB = -100.0, 100.0  # meter range; the engines print >= -100 dBFS
 
 
 class System:
@@ -128,7 +129,19 @@ class System:
         Default format: 'callbacks=123 frames=456 ...' (rt-audio *_live)."""
         if not line.startswith("callbacks="):
             return None
-        return {k: (float(v) if "." in v else int(v)) for k, v in STATS_RE.findall(line)}
+        # Engine output becomes API JSON: drop the line if a value is not a finite number
+        # (float overflow -> inf would serialise as non-standard `Infinity`; int() refuses
+        # more than 4300 digits) instead of letting it reach the browser or kill the reader.
+        stats = {}
+        for k, v in STATS_RE.findall(line):
+            try:
+                x = float(v) if "." in v else int(v)
+            except ValueError:
+                return None
+            if not math.isfinite(x):
+                return None
+            stats[k] = x
+        return stats
 
     def parse_level(self, line: str):
         """Return (input_dbfs, output_dbfs) if `line` is a level line, else None.
@@ -136,10 +149,12 @@ class System:
         if not line.startswith("level "):
             return None
         try:
-            a, b = line.split()[1:3]
-            return float(a), float(b)
+            a, b = (float(x) for x in line.split()[1:3])
         except ValueError:
             return None
+        if not (math.isfinite(a) and math.isfinite(b)):  # NaN/inf: not valid JSON for the console
+            return None
+        return min(max(a, LEVEL_MIN_DB), LEVEL_MAX_DB), min(max(b, LEVEL_MIN_DB), LEVEL_MAX_DB)
 
     def derive(self, stats: dict) -> dict:
         """Extra computed stats (e.g. ratios) merged into each stats update."""

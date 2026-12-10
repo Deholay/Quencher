@@ -19,8 +19,8 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 
 | Level | Reason | Site | Description | Statistic |
 | --- | --- | --- | --- | --- |
-| Low | Warning |  | ZAP errors logged - see the zap.log file for details | 8    |
-| Info | Informational |  | Percentage of network failures | 56 % |
+| Low | Warning |  | ZAP errors logged - see the zap.log file for details | 7    |
+| Info | Informational |  | Percentage of network failures | 53 % |
 | Info | Informational | http://127.0.0.1:8765 | Percentage of responses with status code 2xx | 71 % |
 | Info | Informational | http://127.0.0.1:8765 | Percentage of responses with status code 4xx | 28 % |
 | Info | Informational | http://127.0.0.1:8765 | Percentage of endpoints with content type application/json | 33 % |
@@ -66,8 +66,8 @@ The response appears to contain suspicious comments which may help an attacker.
   * Method: `GET`
   * Parameter: ``
   * Attack: ``
-  * Evidence: `cards are all built from GET /api/v1/systems`
-  * Other Info: `The following pattern was used: \bFROM\b and was detected 4 times, the first in likely comment: "// systems: forms, release lists and stat cards are all built from GET /api/v1/systems.", see evidence field for the suspicious comment/snippet.`
+  * Evidence: `/B drawer are built from GET /api/v1/systems`
+  * Other Info: `The following pattern was used: \bFROM\b and was detected 3 times, the first in likely comment: "// systems: modes, device pickers and the A/B drawer are built from GET /api/v1/systems.", see evidence field for the suspicious comment/snippet.`
 
 
 Instances: 1

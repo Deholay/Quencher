@@ -3,12 +3,12 @@
 ┌─────────────┐
 │ Scan Status │
 └─────────────┘
-  Scanning 126 files with 601 Code rules:
+  Scanning 114 files with 601 Code rules:
                                                                                                                         
   Language      Rules   Files          Origin      Rules                                                                
  ─────────────────────────────        ───────────────────                                                               
-  <multilang>      39     126          Community     601                                                                
-  c                 2      17                                                                                           
+  <multilang>      39     114          Community     601                                                                
+  c                 2      15                                                                                           
   python          151      14                                                                                           
   json              3       3                                                                                           
   bash              1       1                                                                                           
@@ -21,12 +21,13 @@
 ✅ Scan completed successfully.
  • Findings: 0 (0 blocking)
  • Rules run: 196
- • Targets scanned: 126
+ • Targets scanned: 114
  • Parsed lines: ~100.0%
  • Scan skipped: 
+   ◦ Matching --exclude patterns: 1
    ◦ Files larger than  files 1.0 MB: 2
  • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
-Ran 196 rules on 126 files: 0 findings.
+Ran 196 rules on 114 files: 0 findings.
 (need more rules? `semgrep login` for additional free Semgrep Registry rules)
 
 If Semgrep missed a finding, please send us feedback to let us know!

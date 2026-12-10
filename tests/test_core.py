@@ -151,6 +151,72 @@ class ServiceTest(unittest.TestCase):
         self.assertIn("opening device", s["log"])
 
 
+# Engine that prints non-finite and oversized numbers, as a diverging processor (or a
+# corrupted line) could: "inf" from 20*log10(inf), digits past float range, NaN.
+WILD_ENGINE = r"""
+import signal, sys, time
+signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+print("level inf nan", flush=True)
+print("level -inf 1e999", flush=True)
+print("level -12.5 -30.0", flush=True)
+print("callbacks=1 fallback_frames=" + "9" * 400 + ".5 processed_frames=" + "9" * 5000, flush=True)
+print("callbacks=2 fallback_frames=nan processed_frames=3", flush=True)
+print("still alive", flush=True)
+while True:
+    time.sleep(0.05)
+"""
+
+
+class WildFake(Fake):
+    def live_command(self, release, values):
+        return [sys.executable, "-c", WILD_ENGINE]
+
+
+def strict_json(data):
+    """json.loads that refuses NaN/Infinity, as browsers' JSON.parse does."""
+    def bad(c):
+        raise ValueError(f"non-standard JSON constant {c}")
+    return json.loads(data, parse_constant=bad)
+
+
+class EngineOutputTest(unittest.TestCase):  # Q-6: engine stdout is parsed into API JSON
+    def test_parse_level_and_stats_reject_non_finite(self):
+        f = Fake()
+        for line in ("level inf -3", "level -3 nan", "level -inf 0", "level 1e999 0", "level x y", "level 1"):
+            self.assertIsNone(f.parse_level(line), line)
+        self.assertEqual(f.parse_level("level -12.5 -30.0"), (-12.5, -30.0))
+        self.assertEqual(f.parse_level("level 400 -900"), (100.0, -100.0))  # clamped to the meter range
+        self.assertIsNone(f.parse_stats("callbacks=1 x=" + "9" * 400 + ".5"))
+        self.assertIsNone(f.parse_stats("callbacks=" + "9" * 5000))  # int() digit limit: no exception
+        self.assertEqual(f.parse_stats("callbacks=3 x=-1.5"), {"callbacks": 3, "x": -1.5})
+
+    def test_live_status_stays_strict_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            svc = Service({"fx": WildFake()}, Path(tmp))
+            server = serve(svc, 0)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                svc.live_start("fx", "v1", {})
+                deadline = time.time() + 5
+                while "still alive" not in svc.live_status()["log"] and time.time() < deadline:
+                    time.sleep(0.05)
+                c = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                c.request("GET", "/api/v1/live", headers={"Host": f"127.0.0.1:{server.server_address[1]}"})
+                r = c.getresponse()
+                s = strict_json(r.read())
+                c.close()
+                self.assertEqual(r.status, 200)
+                self.assertTrue(s["running"])
+                self.assertIn("still alive", s["log"])  # the reader thread survived the bad lines
+                self.assertEqual((s["levels"]["input"], s["levels"]["output"]), ([-12.5], [-30.0]))
+                self.assertEqual(s["levels"]["count"], 1)
+            finally:
+                svc.live_stop()
+                svc.live.wait(5)
+                server.shutdown()
+                server.server_close()
+
+
 class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
