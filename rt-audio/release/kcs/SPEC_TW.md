@@ -14,27 +14,27 @@
 | 裝置 block | ≤128 frames（`frames_per_buffer`） | 合約 | `prepare()` 拒絕 >128 |
 | Worker hop | ≤128 frames（`block_frames`） | 本 release（與裝置 block 同上限） | `prepare()` 拒絕 >128 |
 | 聲道 | mono | KCS 設計（processor_io_spec：E_MONO，不自動混聲道） | `prepare()` 拒絕 channels≠1 |
-| 資料格式 | float32 | KCS 設計（Bridge48k）；Project 3 本身即 float32 | — |
+| 資料格式 | float32 | KCS 設計（48 kHz 橋接）；Project 3 本身即 float32 | — |
 | 端到端延遲 | 20 個 click 取最差 ≤30 ms，實體迴路量測，bypass 與處理器分開報 | 合約 | **不能由程式保證**，須實測 |
 | 量測鏈 | 有線音訊介面、實體 line out → line in loopback；裝置回報延遲不算量測 | 合約／AGENTS.md | — |
 | 每 128 點運算預算 | 128/48000 s = 2.667 ms | KCS `bridge48k_timing_prediction_v1.md` | 須單獨執行量測 |
 
-延遲預算（本 release，48 kHz frames）。預設 hop＝callback＝**32**（2026-11-12 起；之前為 128）：
+延遲預算（本 release，48 kHz frames）。預設 hop＝callback＝**16**（2026-12-15 起；2026-11-12 起為 32，之前為 128）：
 
-| 段 | hop 32 | hop 64 | hop 128 | 性質 |
-|---|---:|---:|---:|---|
-| 下採 FIR 群延遲 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
-| v23 核心 `latency_samples` 144 @16 kHz | 432 | 432 | 432 | 演算法（KCS v23），固定 |
-| 上採 FIR 群延遲 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
-| **演算法延遲 `lookahead_frames`** | **492** | **492** | **492** | 宣告給 Project 3 |
-| hop＋worker 預留 | 52 | 84 | 148 | 架構 |
-| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **544（11.33 ms）** | **576（12.00 ms）** | **640（13.33 ms）** | software delay（固定） |
-| 裝置輸入＋輸出緩衝下限 2×callback | 1.33 ms | 2.67 ms | 5.33 ms | 推算，未量測 |
-| ADC／DAC、驅動、safety offset | ? | ? | ? | **未量測** |
+| 段 | hop 16 | hop 32 | hop 64 | hop 128 | 性質 |
+|---|---:|---:|---:|---:|---|
+| 下採 FIR 群延遲 | 30 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
+| f01 核心 `latency_samples` 256 @16 kHz | 768 | 768 | 768 | 768 | 演算法（KCS f01），固定 |
+| 上採 FIR 群延遲 | 30 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
+| **演算法延遲 `lookahead_frames`** | **828** | **828** | **828** | **828** | 宣告給 Project 3 |
+| hop＋worker 預留 | 20 | 36 | 68 | 196 | 架構 |
+| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **848（17.67 ms）** | **864（18.00 ms）** | **896（18.67 ms）** | **1024（21.33 ms）** | software delay（固定） |
+| ZOOM H4essential 往返，導線 loopback（緩衝、驅動、轉換器） | 11.96 ms | 12.31 ms | — | — | 2026-12-15 實測（`loopback_latency`，PHONE/LINE OUT 接 MIC/LINE IN，10/10 有效） |
+| **H4 端到端** | **29.63 ms** | 30.31 ms | — | — | 合約 ≤30 ms；hop 16 即時 fallback 尚未量測 |
 
-`minimum_delay_frames(hop, cb)`：callback 整除 hop 時為 ⌈(hop+492)/cb⌉·cb，否則保守上界 hop+492+cb−1。source block `[s, s+hop)` 的最後一個所需輸入被擷取後，worker 約有一個 callback 週期（hop 32：0.667 ms）完成；來不及時 engine 播放對齊原音（Project 3 契約）。
+`minimum_delay_frames(hop, cb)`：令 B＝⌈(hop+828)/hop⌉·hop（worker 以整個 hop 收輸入）；callback 整除 hop 時為 B，否則保守上界 B+cb−1（2026-12-15 修正：之前為 ⌈(hop+演算法)/cb⌉·cb，v23 的數字剛好相同，f01 在 hop 128、callback 32／64 時會不足）。source block `[s, s+hop)` 的最後一個所需輸入所在的 hop block 被擷取後，worker 約有一個 callback 週期（hop 32：0.667 ms）完成；來不及時 engine 播放對齊原音（Project 3 契約）。
 
-hop 只改分塊，不改演算法：三種 hop 的輸出逐 sample 相同（`kcs_tests`、notebook `kcs_rt` §4d）。即時節拍下改播原音比例（2026-11-12，Apple M5，未隔離，每種 hop 11 次，6 個 demo mix 共 36 s）：hop 128 中位 0.27%（0–0.56%）、64 中位 0.46%（0.01–2.00%）、32 中位 0.42%（0.07–1.27%）；範圍重疊，hop 32 可能略高於 128，未隔離無法定論。主要來自偶發的執行緒排程停頓（最長約 94 ms），不是運算（有觸發的 block 約 0.2 ms）。
+hop 只改分塊，不改演算法：三種 hop 的輸出逐 sample 相同（`kcs_tests`）。以下為 v23 時期的量測，f01 未重測。即時節拍下改播原音比例（2026-11-12，Apple M5，未隔離，每種 hop 11 次，6 個 demo mix 共 36 s）：hop 128 中位 0.27%（0–0.56%）、64 中位 0.46%（0.01–2.00%）、32 中位 0.42%（0.07–1.27%）；範圍重疊，hop 32 可能略高於 128，未隔離無法定論。主要來自偶發的執行緒排程停頓（最長約 94 ms），不是運算（有觸發的 block 約 0.2 ms）。
 
 ### 0.1 本機硬體現況（2026-11-05 查核，`system_profiler SPAudioDataType`）
 
@@ -50,7 +50,7 @@ MacBook Air（Apple M5）：內建麥克風／喇叭 48 kHz、AirPods Pro（Blue
 #include <rt_audio/kcs.hpp>   // CMake target：rt_audio::kcs
 
 namespace p3 = rt_audio::project3;
-auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 492, delay 544
+auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 828, delay 848
 auto processor = rt_audio::kcs::make_processor("latest");   // p3::AudioProcessor
 auto engine = std::make_unique<p3::Engine>(config);
 p3::ProcessingWorker worker(*engine, *processor);
@@ -64,14 +64,15 @@ p3::ProcessingWorker worker(*engine, *processor);
 | `recommended_config(name, hop=32)` | 符合 §0 的 `StreamConfig`；hop＝callback，delay＝`minimum_delay_frames(hop, hop)` |
 | `minimum_delay_frames(hop, callback, name)` | 給定 hop／callback（1..128）的最小固定延遲；`project3_live` 未指定 `--delay-frames` 時用它 |
 
-`prepare()` 檢查 §0 的「程式強制」欄，另要求 `lookahead_frames ≥` 該版本演算法延遲（492），不符合拋 `std::invalid_argument`。
+`prepare()` 檢查 §0 的「程式強制」欄，另要求 `lookahead_frames ≥` 該版本演算法延遲（f01：828），不符合拋 `std::invalid_argument`。
 
 ### 1.1 訊號語意
 
-- 每個輸入 hop 依絕對樣本軸送進 48 kHz 鏈（下採 FIR → 每 3 點取 1 → v23 核心 → 同相位插零 → 上採 FIR），輸出 sample n 對應 source n−492；processor 依此重組為 hop 對齊的輸出 block，`first_sample` 保持 source index。
+- 每個輸入 hop 依絕對樣本軸送進 48 kHz 鏈（下採 FIR → 每 3 點取 1 → f01 核心 → 同相位插零 → 上採 FIR），輸出 sample n 對應 source n−828；processor 依此重組為 hop 對齊的輸出 block，`first_sample` 保持 source index。
 - 輸出頻寬受 7 kHz 重採樣 FIR 限制（KCS 設計），與 fallback 原音（全頻）在 block 邊界切換時音色不同。
 - **輸入不連續**（`first_sample` 跳號或 `InputOverflow`）：整條鏈重建（等同 KCS「一個 session 一個 fresh instance」），跨缺口的輸出 block 不發布，engine 播原音。
-- **非有限輸入**：換成 0 並計數。KCS `Bridge48k` 在此進入終止 FAILED 狀態；即時串流不能停，這是本 release 與 KCS 的差異（有限輸入時不影響等價）。
+- **非有限輸入**：換成 0 並計數。KCS `F01Stream48k` 在此進入終止 FAILED 狀態；即時串流不能停，這是本 release 與 KCS 的差異（有限輸入時不影響等價）。
+- **核心鎖存失敗**（f01 `Core16k::ok()` 為 false，例如內部產生非有限值）：整條鏈重建，期間 engine 播原音。KCS 在此同樣進入終止 FAILED。
 - **不做** KCS 的 11 秒輸入配額與 `finish()` 排空：那是離線評分守門與 EOS 行為，即時串流沒有 EOS。
 - Output queue 滿：保留一個待送 block，下次再試；再失敗即丟棄（允許跳過，engine 播原音）。
 
@@ -82,6 +83,7 @@ p3::ProcessingWorker worker(*engine, *processor);
 | 資料夾 | `release/kcs/kcs-<KCS 版本>-<commit 前 9 碼>/` |
 | `upstream/` | KCS 參考實作的 Python 原檔，逐位元組不改（SHA-256 寫入 PROVENANCE）；只作參考，不編譯、不在 runtime 執行 |
 | 移植 | C++ 在 `pipeline.hpp`／`pipeline.cpp`；processor 轉接在 `processor.cpp` |
-| 等價 | `verify_equivalence.py` 用同一輸入跑 KCS `Bridge48k` 與 C++ 鏈，報最大誤差、位置、事件清單是否一致；容許值寫在 PROVENANCE |
+| 等價 | `verify_equivalence.py` 用同一輸入跑 KCS 48 kHz 參考串流（f01：`F01Stream48k`）與 C++ 鏈，報最大誤差、位置、事件清單是否一致；容許值寫在 PROVENANCE |
 | 只在 rt-audio 的變更 | 寫在本檔 §1.1 與 PROVENANCE，註明分歧自哪個 KCS 版本 |
-| 登記 | `registry.cpp` 表格加在最後；已發布名稱不得改名或刪除 |
+| 登記 | `registry.cpp` 表格加在最後；已發布名稱不得改名 |
+| 移除 | 2026-12-15 起 Quencher 只保留最新 KCS release：`kcs-v23-ce6237c12` 由 `kcs-f01-b3af86817` 取代，原始碼與 PROVENANCE 留在 git 歷史 |

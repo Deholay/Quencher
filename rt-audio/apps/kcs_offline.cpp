@@ -5,7 +5,7 @@
 //
 // hop = worker block = callback (1..128); delay = kcs::minimum_delay_frames(hop, hop).
 // The worker runs synchronously after each callback, so results are deterministic.
-#include "../release/kcs/kcs-v23-ce6237c12/pipeline.hpp"
+#include "../release/kcs/kcs-f01-b3af86817/pipeline.hpp"
 
 #include <rt_audio/kcs.hpp>
 #include <rt_audio/project3.hpp>
@@ -23,7 +23,7 @@
 namespace {
 
 namespace p3 = rt_audio::project3;
-using rt_audio::kcs::v23_ce6237c12::Pipeline48k;
+using rt_audio::kcs::f01_b3af86817::Pipeline48k;
 using clk = std::chrono::steady_clock;
 
 std::vector<float> load(const std::string& path) {
@@ -73,8 +73,12 @@ int run(char** a) {
     const std::string prefix = a[3];
     const auto frames = static_cast<std::uint32_t>(std::stoul(a[4]));
     if (frames < 1 || frames > 128) throw std::invalid_argument("hop must be 1..128");
-    // Same config for passthrough -> same alignment.
-    const auto config = rt_audio::kcs::recommended_config("latest", frames);
+    // Passthrough has no algorithm delay: lookahead 0, delay = one hop. With the KCS
+    // delay it would hold delay/hop blocks in the output queue (848/16 = 53 > the
+    // 32-block queue) and report dropped blocks as fallback. Each track is trimmed by
+    // its own delay_frames, so A/B alignment does not depend on sharing one config.
+    auto config = rt_audio::kcs::recommended_config(name.rfind("kcs-", 0) == 0 ? name.substr(4) : "latest", frames);
+    if (name == "passthrough") config.lookahead_frames = 0, config.delay_frames = frames;
     auto engine = std::make_unique<p3::Engine>(config);
     auto processor = make(name);
     const std::size_t total = (x.size() + config.delay_frames + frames - 1) / frames * frames;
@@ -96,11 +100,11 @@ int run(char** a) {
     for (std::size_t n = 0; n + config.delay_frames < total; ++n) (void)ref.tick(x[n]);
     const auto& c = ref.core().counters();
     std::printf("{\"processor\":\"%s\",\"frames\":%u,\"delay_frames\":%u,\"algorithm_delay_frames\":%u,"
-                "\"triggers\":%llu,\"bypass\":%llu,\"low_energy\":%llu,\"stats\":%s}\n",
+                "\"triggers\":%llu,\"active_frames\":%llu,\"max_hold_releases\":%llu,\"stats\":%s}\n",
                 name.c_str(), frames, config.delay_frames, Pipeline48k::delay_frames,
                 name == "passthrough" ? 0ULL : (unsigned long long)c.triggers,
-                name == "passthrough" ? 0ULL : (unsigned long long)c.bypass,
-                name == "passthrough" ? 0ULL : (unsigned long long)c.low_energy,
+                name == "passthrough" ? 0ULL : (unsigned long long)c.active_frames,
+                name == "passthrough" ? 0ULL : (unsigned long long)c.max_hold_releases,
                 stats_json(engine->statistics()).c_str());
     return 0;
 }

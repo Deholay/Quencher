@@ -90,9 +90,9 @@ python3 -m quencher serve --open
 ```bash
 python3 -m quencher systems                 # 系統、版本、輸入案例、即時參數
 python3 -m quencher devices                 # 音訊裝置
-python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-v23-ce6237c12 --out ./ab
+python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-f01-b3af86817 --out ./ab
 python3 -m quencher live p2 v7-minphase-c0291dd1e --input 1 --output 1   # 執行到 Ctrl-C
-python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 1
+python3 -m quencher live p3 kcs-f01-b3af86817 --input 1 --output 1
 ```
 
 每個指令都有 `--json` 輸出，方便腳本串接；`quencher <指令> --help` 看完整參數。

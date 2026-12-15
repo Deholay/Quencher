@@ -3,7 +3,7 @@
     quencher serve [--port 8765]
     quencher systems [--json]
     quencher devices [--json]
-    quencher offline p3 snr0_sparse_in_gap_t1 kcs-v23-ce6237c12 [--out DIR] [--json]
+    quencher offline p3 snr0_sparse_in_gap_t1 kcs-f01-b3af86817 [--out DIR] [--json]
     quencher live p2 v7-minphase-c0291dd1e --input 1 --output 1   (runs until Ctrl-C)
 """
 

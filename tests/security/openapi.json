@@ -18,7 +18,7 @@
           "properties": {
             "system": {"type": "string", "example": "p3"},
             "source": {"type": "string", "example": "synthetic_sparse_clicks"},
-            "releases": {"type": "array", "items": {"type": "string"}, "example": ["passthrough", "kcs-v23-ce6237c12"]}
+            "releases": {"type": "array", "items": {"type": "string"}, "example": ["passthrough", "kcs-f01-b3af86817"]}
           }
         }}}},
         "responses": {"200": {"description": "rendered tracks"}, "400": {"description": "bad input"}}

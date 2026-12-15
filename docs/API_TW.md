@@ -30,11 +30,11 @@ Base URL：`http://127.0.0.1:8765/api/v1`。請求與回應皆為 JSON（UTF-8�
 ```json
 [{
   "id": "p3", "title": "P3 按鍵噪音", "description": "...",
-  "releases": ["passthrough", "kcs-v23-ce6237c12"],
+  "releases": ["passthrough", "kcs-f01-b3af86817"],
   "sources": ["snr0_sparse_in_gap_t1", "..."],
   "live_ready": true,
   "live_params": {
-    "kcs-v23-ce6237c12": [
+    "kcs-f01-b3af86817": [
       {"key": "input", "label": "輸入裝置", "kind": "device_in", "lo": 0, "hi": 255},
       {"key": "output", "label": "輸出裝置", "kind": "device_out", "lo": 0, "hi": 255}
     ]
@@ -51,7 +51,7 @@ Base URL：`http://127.0.0.1:8765/api/v1`。請求與回應皆為 JSON（UTF-8�
 `[{"index": 1, "name": "MacBook Air Microphone", "host_api": "Core Audio", "inputs": 1, "outputs": 0, "rate": 48000.0, "default_input": true, "default_output": false}]`
 
 ### `POST /offline`
-請求：`{"system": "p3", "source": "snr0_sparse_in_gap_t1", "releases": ["passthrough", "kcs-v23-ce6237c12"]}`
+請求：`{"system": "p3", "source": "snr0_sparse_in_gap_t1", "releases": ["passthrough", "kcs-f01-b3af86817"]}`
 
 回應：
 ```json
@@ -65,7 +65,7 @@ Base URL：`http://127.0.0.1:8765/api/v1`。請求與回應皆為 JSON（UTF-8�
 ### `GET /live`
 ```json
 {"running": true, "exit_code": null, "elapsed_s": 3.4,
- "meta": {"system": "p3", "release": "kcs-v23-ce6237c12", "params": {"input": 1, "output": 1}},
+ "meta": {"system": "p3", "release": "kcs-f01-b3af86817", "params": {"input": 1, "output": 1}},
  "stats": {"callbacks": 5120, "processed_frames": 163840, "fallback_frames": 0, "fallback_pct": 0.0, "t": 3.25},
  "log": ["引擎輸出中不是統計行的內容"],
  "levels": {"window_ms": 20, "count": 170, "input": [-31.2, -12.4, ...], "output": [-31.5, -27.9, ...]}}

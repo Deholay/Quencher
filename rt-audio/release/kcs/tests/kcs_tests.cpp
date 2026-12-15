@@ -2,7 +2,7 @@
 // alignment against the bare pipeline, input-gap restart, and a paced
 // real-thread run (informational timing only; not an isolated measurement).
 
-#include "../kcs-v23-ce6237c12/pipeline.hpp"
+#include "../kcs-f01-b3af86817/pipeline.hpp"
 
 #include <rt_audio/kcs.hpp>
 #include <rt_audio/project3.hpp>
@@ -20,7 +20,7 @@
 #include <vector>
 
 namespace p3 = rt_audio::project3;
-using rt_audio::kcs::v23_ce6237c12::Pipeline48k;
+using rt_audio::kcs::f01_b3af86817::Pipeline48k;
 
 namespace {
 
@@ -65,9 +65,9 @@ std::vector<float> reference(const std::vector<float>& x) {
 
 void test_spec() {
     const auto ok = rt_audio::kcs::recommended_config();
-    check(ok.sample_rate == 48000.0 && ok.channels == 1 && ok.frames_per_buffer == 32 &&
-              ok.block_frames == 32 && ok.lookahead_frames == 492 && ok.delay_frames == 544,
-          "recommended config matches SPEC §0 (hop 32)");
+    check(ok.sample_rate == 48000.0 && ok.channels == 1 && ok.frames_per_buffer == 16 &&
+              ok.block_frames == 16 && ok.lookahead_frames == 828 && ok.delay_frames == 848,
+          "recommended config matches SPEC §0 (hop 16)");
     rt_audio::kcs::make_processor()->prepare(ok);
     auto bad = [&](auto mutate, const std::string& what) {
         auto config = ok;
@@ -81,14 +81,15 @@ void test_spec() {
     bad([](p3::StreamConfig& c) { c.block_frames = 256; c.delay_frames = 800; }, "256-frame hop");
     bad([](p3::StreamConfig& c) { c.lookahead_frames = 256; }, "lookahead below algorithm delay");
     expect_invalid([] { (void)rt_audio::kcs::make_processor("v22-unknown"); }, "unknown release");
-    check(rt_audio::kcs::releases().back().name == "v23-ce6237c12", "latest release name");
-    // Delay = smallest callback multiple >= hop + 492 (callback divides hop), else safe bound.
-    check(rt_audio::kcs::minimum_delay_frames(128, 128) == 640, "delay hop 128");
-    check(rt_audio::kcs::minimum_delay_frames(64, 64) == 576, "delay hop 64");
-    check(rt_audio::kcs::minimum_delay_frames(32, 32) == 544, "delay hop 32");
-    check(rt_audio::kcs::minimum_delay_frames(128, 32) == 640, "delay hop 128, callback 32");
-    check(rt_audio::kcs::minimum_delay_frames(32, 128) == 32 + 492 + 127, "delay hop 32, callback 128 (bound)");
-    check(rt_audio::kcs::recommended_config("latest", 32).delay_frames == 544, "recommended hop 32");
+    check(rt_audio::kcs::releases().back().name == "f01-b3af86817", "latest release name");
+    // Delay = B = hop multiple >= hop + 828 (callback divides hop), else B + callback - 1.
+    check(rt_audio::kcs::minimum_delay_frames(128, 128) == 1024, "delay hop 128");
+    check(rt_audio::kcs::minimum_delay_frames(64, 64) == 896, "delay hop 64");
+    check(rt_audio::kcs::minimum_delay_frames(32, 32) == 864, "delay hop 32");
+    check(rt_audio::kcs::minimum_delay_frames(16, 16) == 848, "delay hop 16");
+    check(rt_audio::kcs::minimum_delay_frames(128, 32) == 1024, "delay hop 128, callback 32");
+    check(rt_audio::kcs::minimum_delay_frames(32, 128) == 864 + 127, "delay hop 32, callback 128 (bound)");
+    check(rt_audio::kcs::recommended_config("latest", 32).delay_frames == 864, "recommended hop 32");
     expect_invalid([] { (void)rt_audio::kcs::minimum_delay_frames(256, 128); }, "hop 256");
     expect_invalid([] { (void)rt_audio::kcs::recommended_config("latest", 0); }, "hop 0");
 }
@@ -171,27 +172,29 @@ void test_gap() {
     check(content, "gap: output after resume equals a fresh pipeline");
 }
 
-// Real ProcessingWorker, callbacks paced at 128/48000 s. Timing is machine-
-// and load-dependent: reported, not asserted beyond "some blocks processed".
+// Real ProcessingWorker, callbacks paced in real time at the default hop. Timing is
+// machine- and load-dependent: reported, not asserted beyond "some blocks processed".
 void paced_run() {
-    const auto config = rt_audio::kcs::recommended_config("latest", 128);
+    const auto config = rt_audio::kcs::recommended_config();
+    const std::uint32_t frames = config.frames_per_buffer;
     auto engine = std::make_unique<p3::Engine>(config);
     auto processor = rt_audio::kcs::make_processor();
     p3::ProcessingWorker worker(*engine, *processor);
     const auto x = synthetic(48000 * 3);
-    std::vector<float> out(128);
+    std::vector<float> out(frames);
     worker.start();
+    const auto period = std::chrono::nanoseconds(static_cast<std::int64_t>(1e9 * frames / config.sample_rate));
     auto next = std::chrono::steady_clock::now();
-    for (std::size_t start = 0; start + 128 <= x.size(); start += 128) {
-        (void)engine->process_callback(x.data() + start, out.data(), 128);
-        next += std::chrono::nanoseconds(2666667);
+    for (std::size_t start = 0; start + frames <= x.size(); start += frames) {
+        (void)engine->process_callback(x.data() + start, out.data(), frames);
+        next += period;
         std::this_thread::sleep_until(next);
     }
     worker.stop();
     worker.rethrow_if_failed();
     const auto s = engine->statistics();
     check(s.processed_blocks > 0, "paced run processed blocks");
-    std::cout << "paced (reference only, not isolated): processed_blocks=" << s.processed_blocks
+    std::cout << "paced hop " << frames << " (reference only, not isolated): processed_blocks=" << s.processed_blocks
               << " fallback_blocks=" << s.fallback_blocks << " output_stale=" << s.output_stale
               << " output_late=" << s.output_late << " input_dropped=" << s.input_dropped << '\n';
 }
@@ -202,7 +205,7 @@ int main() {
     try {
         test_spec();
         for (const auto& [hop, callback] : {std::pair{128u, 128u}, {128u, 64u}, {128u, 32u}, {64u, 64u},
-                                            {32u, 32u}, {32u, 128u}, {64u, 32u}}) {
+                                            {32u, 32u}, {16u, 16u}, {32u, 128u}, {64u, 32u}}) {
             test_alignment(hop, callback);
         }
         test_gap();
@@ -212,6 +215,6 @@ int main() {
         return 1;
     }
     if (failures) return 1;
-    std::cout << "PASS: KCS v23 release on Project 3 (spec, delay formula, alignment hop 128/64/32, gap restart)\n";
+    std::cout << "PASS: KCS f01 release on Project 3 (spec, delay formula, alignment hop 128/64/32/16, gap restart)\n";
     return 0;
 }

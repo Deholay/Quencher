@@ -13,13 +13,14 @@ namespace rt_audio::kcs {
 inline constexpr double required_sample_rate = 48000.0;
 inline constexpr std::uint32_t required_channels = 1;
 inline constexpr std::uint32_t max_device_frames = 128; // frames_per_buffer and block_frames
-// Default hop = callback: lowest software delay (544 frames, 11.33 ms) and smaller
-// device buffers than 128; fallback rate in paced runs was similar (notebook kcs_rt §4d).
-inline constexpr std::uint32_t recommended_block_frames = 32;
+// Default hop = callback = 16: software delay 848 frames (17.67 ms), so the H4 end to
+// end is 29.63 ms <= 30 ms (hop 32: 30.31 ms; SPEC §0). v23 paced runs: fallback rate
+// similar across hops 32..128; not yet measured at 16.
+inline constexpr std::uint32_t recommended_block_frames = 16;
 
 // One ported KCS snapshot under release/kcs/kcs-<name>/.
 struct Release {
-    std::string_view name;          // e.g. "v23-ce6237c12"
+    std::string_view name;          // e.g. "f01-b3af86817"
     std::string_view source_commit; // full KCS commit the reference was copied from
     std::string_view source_branch;
     std::string_view configuration; // what the release runs (for humans)
@@ -35,16 +36,16 @@ struct Release {
 [[nodiscard]] std::unique_ptr<project3::AudioProcessor> make_processor(std::string_view name = "latest");
 
 // Smallest fixed delay at which a hop's result can be ready one callback after
-// its last needed input (hop + algorithm delay) is captured, assuming fixed-size
-// callbacks: ceil((hop + algorithm) / callback) * callback when callback divides
-// hop, else the bound hop + algorithm + callback - 1. The worker gets about one
-// callback period; a late block plays aligned dry. Hop/callback in 1..128.
+// the input block holding its last needed input (hop + algorithm delay) is
+// captured, assuming fixed-size callbacks. With B = ceil((hop + algorithm) / hop)
+// * hop: B when callback divides hop, else the bound B + callback - 1. The worker
+// gets about one callback period; a late block plays aligned dry. Hop/callback in 1..128.
 [[nodiscard]] std::uint32_t minimum_delay_frames(std::uint32_t block_frames, std::uint32_t callback_frames,
                                                  std::string_view name = "latest");
 
 // 48 kHz, mono, callback = hop = block_frames (1..128), lookahead = algorithm
 // delay, delay = minimum_delay_frames(block_frames, block_frames).
-// 128 -> 640 (13.33 ms), 64 -> 576 (12.00 ms), 32 -> 544 (11.33 ms).
+// f01: 128 -> 1024 (21.33 ms), 64 -> 896 (18.67 ms), 32 -> 864 (18.00 ms), 16 -> 848 (17.67 ms).
 [[nodiscard]] project3::StreamConfig recommended_config(std::string_view name = "latest",
                                                         std::uint32_t block_frames = recommended_block_frames);
 
