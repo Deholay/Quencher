@@ -1,0 +1,365 @@
+{
+  "kcs_commit": "b3af868170340f5869bf5471e35a064654fd50f5",
+  "upstream": {
+    "scripts/item3_e01_stream.py": {
+      "sha256": "02fe8b4715bb5e1cfbebc50742c2c3fb153165c343f53b6bdc081cdbcf36f48e",
+      "kcs_path": "scripts/item3_e01_stream.py",
+      "matches_commit": true
+    },
+    "scripts/item3_f01_stream.py": {
+      "sha256": "93987d110653b39e93babfae4f471542d6a3e0152bfb18c1fa1e69052e481f66",
+      "kcs_path": "scripts/item3_f01_stream.py",
+      "matches_commit": true
+    },
+    "scripts/item3_hpss.py": {
+      "sha256": "4fe2753bfc007ee3b02d47fe9d16f60f234f17f7b256f2825d84174b53b3a301",
+      "kcs_path": "scripts/item3_hpss.py",
+      "matches_commit": true
+    },
+    "scripts/item3_latency_probe.py": {
+      "sha256": "6e2a6262fdb44757ad03d5aa8c30c826e4817aaf4d0a0ea03b77a4a79c02c478",
+      "kcs_path": "scripts/item3_latency_probe.py",
+      "matches_commit": true
+    },
+    "scripts/item3_rt.py": {
+      "sha256": "65395d90ce63eb9a26a6919983a6f65f762b76c3c85d0e89210459f2f7f2faf7",
+      "kcs_path": "scripts/item3_rt.py",
+      "matches_commit": true
+    },
+    "scripts/item3_rt_host.py": {
+      "sha256": "d09576a89bfa73618047b85accf1c3fbc67bb52913584343f0b9041061af2c2a",
+      "kcs_path": "scripts/item3_rt_host.py",
+      "matches_commit": true
+    },
+    "scripts/item3_transient.py": {
+      "sha256": "2fdc5079e1d977030be775876feaab17d98ac3a4c6cfa3c81a3cbb431e722e1c",
+      "kcs_path": "scripts/item3_transient.py",
+      "matches_commit": true
+    },
+    "scripts/item3_transient_v17.py": {
+      "sha256": "9711a0366d2e2a23ae11694c38cfc19dfd1bb54d8fdff5cce24a3f164d9c0ead",
+      "kcs_path": "scripts/item3_transient_v17.py",
+      "matches_commit": true
+    },
+    "scripts/item3_transient_v23.py": {
+      "sha256": "670fd51360a4e315f5664fa35025c759fff1cdc3f977e90fd7e038f966998c31",
+      "kcs_path": "scripts/item3_transient_v23.py",
+      "matches_commit": true
+    },
+    "scripts/item3_v17_latency_probe.py": {
+      "sha256": "5ae12b6d64bfe6353667b6458ad68a43ecdc88cf3650c38419b8312c857fd46d",
+      "kcs_path": "scripts/item3_v17_latency_probe.py",
+      "matches_commit": true
+    },
+    "scripts/item3_v23_stream.py": {
+      "sha256": "2a3f5d2af0320f7be35057ddf119022e80b05725bf2fc440b19b9885807e6d47",
+      "kcs_path": "scripts/item3_v23_stream.py",
+      "matches_commit": true
+    },
+    "scripts/item3_v25x2_mask.py": {
+      "sha256": "b15a3cef854720e6da77c38f80c9c7231de328dad0429740f1a906941a19f27d",
+      "kcs_path": "scripts/item3_v25x2_mask.py",
+      "matches_commit": true
+    },
+    "scripts/item3_v25x4_eos.py": {
+      "sha256": "c9c88a33b232558d1c7a890fa2aa645f3f7b21027ec9acb56524027581f27235",
+      "kcs_path": "scripts/item3_v25x4_eos.py",
+      "matches_commit": true
+    },
+    "scripts/item3_v25x5_f01.py": {
+      "sha256": "433aa30574b7848275b0255faf3ff85e2926a3c0fafde089ffe4ad35d6508551",
+      "kcs_path": "scripts/item3_v25x5_f01.py",
+      "matches_commit": true
+    },
+    "cpp/PROVENANCE.md": {
+      "sha256": "fafd168e48d2b3c0d618a375f7250f2d7bc885bf644520525ddb85669dbb65ab",
+      "kcs_path": "item3/cpp/kcs-f01-6c517b5a6/PROVENANCE.md",
+      "matches_commit": true
+    },
+    "cpp/core.cpp": {
+      "sha256": "9dd2062fd15997757877c3f1f32ff57a78d9902acaa4f60cc2d30dfb5eaf8ea1",
+      "kcs_path": "item3/cpp/kcs-f01-6c517b5a6/core.cpp",
+      "matches_commit": true
+    },
+    "cpp/core.hpp": {
+      "sha256": "e5dde1074c7e2b00ed5951aa59ef82aeb1b7f7a05ec069e457eb62a4fefaae4f",
+      "kcs_path": "item3/cpp/kcs-f01-6c517b5a6/core.hpp",
+      "matches_commit": true
+    },
+    "cpp/equiv_main.cpp": {
+      "sha256": "cd5c15b636149050ac80e72a4ded118d9fb11d65ecaa39d903331eada665eab4",
+      "kcs_path": "item3/cpp/kcs-f01-6c517b5a6/equiv_main.cpp",
+      "matches_commit": true
+    }
+  },
+  "environment": {
+    "platform": "macOS-26.6-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.13.0",
+    "numpy": "2.4.3"
+  },
+  "note": "synthetic signals only; not KCS material; equivalence, not quality",
+  "results": [
+    {
+      "signal": "tone_clicks_seed0",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 0.5181283354759216,
+      "episodes_python": 61,
+      "episodes_cpp": 61,
+      "episodes_identical": true,
+      "max_detector_feature_error": 3.67503396603297e-08,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 61,
+        "active_frames": 1220,
+        "max_hold_releases": 60,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 61,
+        "active_frames": 1220,
+        "max_hold_releases": 60,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "tone_clicks_seed1",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 0.5561463832855225,
+      "episodes_python": 67,
+      "episodes_cpp": 67,
+      "episodes_identical": true,
+      "max_detector_feature_error": 1.12369980342919e-06,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 67,
+        "active_frames": 1336,
+        "max_hold_releases": 66,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 67,
+        "active_frames": 1336,
+        "max_hold_releases": 66,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "tone_clicks_seed2",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 0.6661955714225769,
+      "episodes_python": 56,
+      "episodes_cpp": 56,
+      "episodes_identical": true,
+      "max_detector_feature_error": 7.568742148578167e-07,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 56,
+        "active_frames": 1120,
+        "max_hold_releases": 55,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 56,
+        "active_frames": 1120,
+        "max_hold_releases": 55,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "tone_clicks_seed3",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 0.6706012487411499,
+      "episodes_python": 44,
+      "episodes_cpp": 44,
+      "episodes_identical": true,
+      "max_detector_feature_error": 1.5900259313639253e-06,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 44,
+        "active_frames": 873,
+        "max_hold_releases": 43,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 44,
+        "active_frames": 873,
+        "max_hold_releases": 43,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "tone_strong_clicks",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 0.3159525692462921,
+      "episodes_python": 66,
+      "episodes_cpp": 66,
+      "episodes_identical": true,
+      "max_detector_feature_error": 9.566792869009078e-08,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 66,
+        "active_frames": 1310,
+        "max_hold_releases": 65,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 66,
+        "active_frames": 1310,
+        "max_hold_releases": 65,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "tone_very_strong_clicks",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 3.000037908554077,
+      "episodes_python": 65,
+      "episodes_cpp": 65,
+      "episodes_identical": true,
+      "max_detector_feature_error": 1.5354598872363567e-05,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 65,
+        "active_frames": 1291,
+        "max_hold_releases": 64,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 65,
+        "active_frames": 1291,
+        "max_hold_releases": 64,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "silence_clicks",
+      "frames": 288000,
+      "max_abs_error": 4.8648970057358766e-17,
+      "max_error_sample_48k": 265072,
+      "nonidentical_samples": 12586,
+      "peak_abs_output": 0.6724642515182495,
+      "episodes_python": 0,
+      "episodes_cpp": 0,
+      "episodes_identical": true,
+      "max_detector_feature_error": 0.0,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 0,
+        "active_frames": 0,
+        "max_hold_releases": 0,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 0,
+        "active_frames": 0,
+        "max_hold_releases": 0,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "noise",
+      "frames": 288000,
+      "max_abs_error": 2.2737367544323206e-13,
+      "max_error_sample_48k": 14266,
+      "nonidentical_samples": 1,
+      "peak_abs_output": 0.11350924521684647,
+      "episodes_python": 0,
+      "episodes_cpp": 0,
+      "episodes_identical": true,
+      "max_detector_feature_error": 0.0,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 0,
+        "active_frames": 0,
+        "max_hold_releases": 0,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 0,
+        "active_frames": 0,
+        "max_hold_releases": 0,
+        "nonfinite": 0
+      }
+    },
+    {
+      "signal": "loud_clipped",
+      "frames": 288000,
+      "max_abs_error": 0.0,
+      "max_error_sample_48k": 0,
+      "nonidentical_samples": 0,
+      "peak_abs_output": 0.9662505984306335,
+      "episodes_python": 65,
+      "episodes_cpp": 65,
+      "episodes_identical": true,
+      "max_detector_feature_error": 2.12877057492733e-06,
+      "counters_identical": true,
+      "counters_python": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 65,
+        "active_frames": 1300,
+        "max_hold_releases": 64,
+        "nonfinite": 0
+      },
+      "counters_cpp": {
+        "frames": 1500,
+        "startup_frames": 20,
+        "triggers": 65,
+        "active_frames": 1300,
+        "max_hold_releases": 64,
+        "nonfinite": 0
+      }
+    }
+  ]
+}

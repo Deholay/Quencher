@@ -1,6 +1,7 @@
-// Project 3 AudioProcessor around the KCS v23 48 kHz pipeline.
-// rt-audio-only behaviour (diverges from KCS v23 Bridge48k, see SPEC.md §1.1):
-// non-finite input -> 0; input gap/overflow -> fresh pipeline; no 11 s quota/finish().
+// Project 3 AudioProcessor around the KCS f01 48 kHz pipeline.
+// rt-audio-only behaviour (diverges from KCS f01 F01Stream48k, see SPEC.md §1.1):
+// non-finite input -> 0; input gap/overflow or a latched core failure -> fresh
+// pipeline (the engine plays dry meanwhile); no tail quota/finish().
 
 #include "pipeline.hpp"
 
@@ -10,7 +11,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace rt_audio::kcs::v23_ce6237c12 {
+namespace rt_audio::kcs::f01_b3af86817 {
 
 namespace {
 
@@ -20,14 +21,14 @@ class Processor final : public p3::AudioProcessor {
 public:
     void prepare(const p3::StreamConfig& config) override {
         if (config.sample_rate != required_sample_rate) {
-            throw std::invalid_argument("KCS v23 requires 48000 Hz");
+            throw std::invalid_argument("KCS f01 requires 48000 Hz");
         }
-        if (config.channels != required_channels) throw std::invalid_argument("KCS v23 requires mono input");
+        if (config.channels != required_channels) throw std::invalid_argument("KCS f01 requires mono input");
         if (config.frames_per_buffer > max_device_frames || config.block_frames > max_device_frames) {
             throw std::invalid_argument("KCS spec requires device block and hop <= 128 frames");
         }
         if (config.lookahead_frames < Pipeline48k::delay_frames) {
-            throw std::invalid_argument("KCS v23 needs lookahead_frames >= " +
+            throw std::invalid_argument("KCS f01 needs lookahead_frames >= " +
                                         std::to_string(Pipeline48k::delay_frames));
         }
         hop_ = config.block_frames;
@@ -46,6 +47,10 @@ public:
             const float x = input.samples[i];
             const float y = pipeline_.tick(std::isfinite(x) ? x : 0.0F);
             const std::uint64_t n = input.first_sample + i;
+            if (!pipeline_.ok()) { // KCS: terminal FAILED; a live stream restarts on a fresh core
+                restart(n + 1);
+                continue;
+            }
             if (n < origin_ + Pipeline48k::delay_frames) continue; // before stream start
             out_.samples[n - Pipeline48k::delay_frames - out_.first_sample] = y;
             if (++filled_ == hop_) publish(sink);
@@ -90,4 +95,4 @@ private:
 
 std::unique_ptr<p3::AudioProcessor> make() { return std::make_unique<Processor>(); }
 
-} // namespace rt_audio::kcs::v23_ce6237c12
+} // namespace rt_audio::kcs::f01_b3af86817

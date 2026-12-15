@@ -27,7 +27,7 @@ AHS_LIBRARY := $(BUILD_DIR)/librt_audio_ahs.a
 
 .PHONY: all component test live
 all: $(BUILD_DIR)/project2_sim $(BUILD_DIR)/project2_tests $(BUILD_DIR)/project3_sim $(BUILD_DIR)/project3_tests $(AHS_LIBRARY) \
-  $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_v23_equiv $(BUILD_DIR)/level_meter_tests
+  $(BUILD_DIR)/kcs_tests $(BUILD_DIR)/kcs_f01_equiv $(BUILD_DIR)/level_meter_tests
 component: $(CORE_LIBRARY) $(BUILD_DIR)/librt_audio_project3.a $(AHS_LIBRARY) $(BUILD_DIR)/librt_audio_kcs.a \
   $(BUILD_DIR)/ahs_offline $(BUILD_DIR)/kcs_offline
 
@@ -121,12 +121,13 @@ $(BUILD_DIR)/project3_live: apps/project3_live.cpp $(PROJECT3_DEVICE_LIBRARY) $(
 
 -include $(PROJECT3_OBJECTS:.o=.d) $(PROJECT3_DEVICE:.o=.d)
 
-# Versioned KCS releases (release/kcs/) on Project 3. Pure C++ port; the
-# Python reference under upstream/ is not compiled.
-KCS_RELEASE := kcs-v23-ce6237c12
+# Versioned KCS releases (release/kcs/) on Project 3. The 16 kHz core is KCS's own
+# C++ (upstream/cpp/, compiled as is); the Python reference under upstream/scripts/
+# is not compiled.
+KCS_RELEASE := kcs-f01-b3af86817
 KCS_FLAGS := -I$(PROJECT3_DIR)/include -Irelease/kcs/include
 KCS_OBJECTS := $(BUILD_DIR)/release/kcs/registry.o $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/pipeline.o \
-  $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/processor.o
+  $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/processor.o $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/upstream/cpp/core.o
 KCS_LIBRARY := $(BUILD_DIR)/librt_audio_kcs.a
 
 $(BUILD_DIR)/release/kcs/%.o: release/kcs/%.cpp
@@ -142,7 +143,8 @@ $(BUILD_DIR)/kcs_tests: release/kcs/tests/kcs_tests.cpp $(KCS_LIBRARY) $(PROJECT
 $(BUILD_DIR)/kcs_offline: apps/kcs_offline.cpp $(KCS_LIBRARY) $(PROJECT3_LIBRARY)
 	$(CXX) $(CPPFLAGS) $(KCS_FLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
-$(BUILD_DIR)/kcs_v23_equiv: release/kcs/$(KCS_RELEASE)/equiv_main.cpp $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/pipeline.o
+$(BUILD_DIR)/kcs_f01_equiv: release/kcs/$(KCS_RELEASE)/equiv_main.cpp $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/pipeline.o \
+  $(BUILD_DIR)/release/kcs/$(KCS_RELEASE)/upstream/cpp/core.o
 	$(CXX) $(CPPFLAGS) $(KCS_FLAGS) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
 -include $(KCS_OBJECTS:.o=.d)

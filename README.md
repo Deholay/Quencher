@@ -90,9 +90,9 @@ The page is the live view: a scrolling waveform of the last ~8 s, with the micro
 ```bash
 python3 -m quencher systems                 # systems, releases, input cases, live params
 python3 -m quencher devices                 # audio devices
-python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-v23-ce6237c12 --out ./ab
+python3 -m quencher offline p3 snr0_sparse_in_gap_t1 passthrough kcs-f01-b3af86817 --out ./ab
 python3 -m quencher live p2 v7-minphase-c0291dd1e --input 1 --output 1   # until Ctrl-C
-python3 -m quencher live p3 kcs-v23-ce6237c12 --input 1 --output 1
+python3 -m quencher live p3 kcs-f01-b3af86817 --input 1 --output 1
 ```
 
 Every command supports `--json` for scripting; `quencher <command> --help` lists all options. Device indices change when devices are plugged or unplugged: check `devices` before a live run.

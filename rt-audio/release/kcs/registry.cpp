@@ -6,7 +6,7 @@
 
 namespace rt_audio::kcs {
 
-namespace v23_ce6237c12 {
+namespace f01_b3af86817 {
 std::unique_ptr<project3::AudioProcessor> make();
 }
 
@@ -16,12 +16,12 @@ using Factory = std::unique_ptr<project3::AudioProcessor> (*)();
 
 // Append new releases at the end; keep both tables in the same order.
 constexpr std::array<Release, 1> table{{
-    {"v23-ce6237c12", "ce6237c124a62c79b28667aced2ee2ff6df6b1b0", "main",
-     "TransientAR32 (v23, ORDER 32, 16 kHz, 144-sample FIFO) inside Bridge48k "
-     "(61-tap Kaiser FIR 48<->16 kHz, global phase); C++ float64 port",
-     492},
+    {"f01-b3af86817", "b3af868170340f5869bf5471e35a064654fd50f5", "codex/item3-f01-propagation-20261211",
+     "SpectralCap f01 (STFT 256/64, median-ratio detector, fixed 20-frame hold, 256-sample latency, "
+     "16 kHz; KCS C++ core) inside the v23 48 kHz transport (61-tap Kaiser FIR, global phase)",
+     828},
 }};
-constexpr std::array<Factory, table.size()> factories{{&v23_ce6237c12::make}};
+constexpr std::array<Factory, table.size()> factories{{&f01_b3af86817::make}};
 
 std::size_t find(std::string_view name) {
     if (name == "latest") return table.size() - 1;
@@ -45,7 +45,10 @@ std::uint32_t minimum_delay_frames(std::uint32_t block_frames, std::uint32_t cal
         callback_frames > max_device_frames) {
         throw std::invalid_argument("KCS spec requires hop and callback in 1..128 frames");
     }
-    const std::uint32_t needed = block_frames + table[find(name)].algorithm_delay_frames;
+    // The worker sees input in whole hops: the block holding the hop's last needed
+    // input (hop + algorithm delay) ends on a hop boundary.
+    const std::uint32_t reach = block_frames + table[find(name)].algorithm_delay_frames;
+    const std::uint32_t needed = (reach + block_frames - 1) / block_frames * block_frames;
     if (block_frames % callback_frames == 0) return (needed + callback_frames - 1) / callback_frames * callback_frames;
     return needed + callback_frames - 1;
 }

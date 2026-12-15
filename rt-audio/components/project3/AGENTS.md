@@ -47,13 +47,13 @@ Run `make test` after any change here; `project3_tests` and `project3_sim` must 
 
 ## Plugging in an algorithm (KCS)
 
-The algorithm lives in the KCS repo (`../KCS`, Python/NumPy research code). Current baseline per KCS README: v23 `scripts/item3_transient_v23.py` `TransientAR32` (16 kHz only, `latency_samples = 144` = 9 ms, `push()`/`flush()`/`process()`), with `scripts/item3_bridge48k.py` (`Bridge48k`, causal 61-tap FIR, 48↔16 kHz).
+The algorithm lives in the KCS repo (`../KCS`, Python/NumPy research code). Integrated release: f01 (`release/kcs/kcs-f01-b3af86817/`): `kcs_f01::Core16k` (KCS's own C++ core, 16 kHz only, `latency_samples = 256` = 16 ms) inside the v23 48 kHz transport (`scripts/item3_v23_stream.py` `V23Stream48k`, causal 61-tap FIR, 48↔16 kHz); Python reference `scripts/item3_f01_stream.py` `F01Stream48k`.
 
 - Integrate as an `AudioProcessor` (C++ port). Python stays the reference, not the runtime.
 - Follow the AHS release pattern in `release/ahs/` ([SPEC](../../release/ahs/SPEC.md)): versioned folder `release/kcs/kcs-<version>-<commit>/`, `PROVENANCE.md` with source repo/branch/commit, file SHA-256 and what was ported.
 - Equivalence first: the C++ port must reproduce the KCS Python reference on the same input (state the tolerance; float32 vs float64 will not be bit-identical — report max error and where it occurs). Only then optimise.
 - Algorithm changes made only in rt-audio go in the release adapter with their own design/verification files, and must say which KCS version they diverge from.
-- Pick `lookahead_frames` / `delay_frames` from the algorithm's real need (v23: 144 samples @16 kHz = 432 @48 kHz, plus bridge delay), not the defaults.
+- Pick `lookahead_frames` / `delay_frames` from the algorithm's real need (f01: 256 samples @16 kHz = 768 @48 kHz, plus 60 frames of FIR delay = 828), not the defaults.
 
 ## KCS rules that still apply
 

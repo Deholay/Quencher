@@ -1,13 +1,13 @@
-"""Equivalence: KCS v23 Bridge48k (Python reference, upstream/) vs the C++ port.
+"""Equivalence: KCS f01 F01Stream48k (Python reference, upstream/) vs the C++ chain.
 
 Technical validation, not contract delivery. Synthetic signals only (not KCS
 material; no quality claim). Run from rt-audio root after `make all`:
 
-    python -I release/kcs/kcs-v23-ce6237c12/verify_equivalence.py [--kcs ../KCS]
+    python -I release/kcs/kcs-f01-b3af86817/verify_equivalence.py [--kcs ../KCS]
 
 Checks: upstream/ files are byte-identical to the pinned KCS commit; per signal,
-float32 outputs (same length, process_block in 128-frame blocks), trigger
-events (sample, W, bypass) and counters. Writes equivalence_results.json.
+float32 outputs (same length, process_block in 128-frame blocks), episodes
+(start, end in the 16 kHz core clock) and counters. Writes equivalence_results.json.
 """
 import argparse
 import hashlib
@@ -21,26 +21,30 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-COMMIT = 'ce6237c124a62c79b28667aced2ee2ff6df6b1b0'
-UPSTREAM = HERE / 'upstream' / 'scripts'
-sys.path.insert(0, str(UPSTREAM))
-from item3_bridge48k import create_bridge  # noqa: E402
+COMMIT = 'b3af868170340f5869bf5471e35a064654fd50f5'
+UPSTREAM = HERE / 'upstream'
+KCS_PATHS = {'scripts': 'scripts', 'cpp': 'item3/cpp/kcs-f01-6c517b5a6'}
+sys.dont_write_bytecode = True  # keep upstream/ byte-identical (no __pycache__)
+sys.path.insert(0, str(UPSTREAM / 'scripts'))
+from item3_f01_stream import create_f01_stream  # noqa: E402
 
 FS = 48000
+COUNTERS = ('frames', 'startup_frames', 'triggers', 'active_frames', 'max_hold_releases', 'nonfinite')
 
 
 def check_upstream(kcs):
     rows = {}
-    for path in sorted(UPSTREAM.glob('*.py')):
-        ours = hashlib.sha256(path.read_bytes()).hexdigest()
-        row = {'sha256': ours}
-        if kcs:
-            ref = subprocess.run(['git', '-C', str(kcs), 'show', f'{COMMIT}:scripts/{path.name}'],
-                                 capture_output=True, check=True).stdout
-            row['matches_commit'] = hashlib.sha256(ref).hexdigest() == ours
-            if not row['matches_commit']:
-                raise SystemExit(f'upstream mismatch: {path.name}')
-        rows[path.name] = row
+    for sub, kcs_dir in KCS_PATHS.items():
+        for path in sorted(p for p in (UPSTREAM / sub).iterdir() if p.is_file()):
+            ours = hashlib.sha256(path.read_bytes()).hexdigest()
+            row = {'sha256': ours, 'kcs_path': f'{kcs_dir}/{path.name}'}
+            if kcs:
+                ref = subprocess.run(['git', '-C', str(kcs), 'show', f'{COMMIT}:{kcs_dir}/{path.name}'],
+                                     capture_output=True, check=True).stdout
+                row['matches_commit'] = hashlib.sha256(ref).hexdigest() == ours
+                if not row['matches_commit']:
+                    raise SystemExit(f'upstream mismatch: {sub}/{path.name}')
+            rows[f'{sub}/{path.name}'] = row
     return rows
 
 
@@ -69,7 +73,7 @@ def signals():
         out[f'tone_clicks_seed{seed}'] = tone(n, rng, 180 + 40 * seed) + clicks(n, rng, 14000 + 1000 * seed, 0.3 + 0.2 * seed)
     rng = np.random.default_rng(10)
     out['tone_strong_clicks'] = tone(n, rng) * 0.5 + clicks(n, rng, 20000, 1.5)
-    rng = np.random.default_rng(14)  # R >= 20 dB and S >= -5 dBFS: W = 256 window
+    rng = np.random.default_rng(14)  # very strong clicks (v23: R >= 20 dB, S >= -5 dBFS, W = 256)
     out['tone_very_strong_clicks'] = tone(n, rng) * 0.2 + clicks(n, rng, 20000, 5.0)
     rng = np.random.default_rng(11)
     out['silence_clicks'] = clicks(n, rng, 24000, 0.5)
@@ -80,14 +84,27 @@ def signals():
     return {k: v.astype(np.float32) for k, v in out.items()}
 
 
+class _KeptRows(list):
+    """The stream's bounded adapter clears core.episodes after each call; keep them."""
+
+    def __init__(self):
+        super().__init__()
+        self.kept = []
+
+    def clear(self):
+        self.kept.extend(self)
+        super().clear()
+
+
 def run_python(x):
-    bridge = create_bridge('transient_ar_v23_bridged')
-    y = np.concatenate([bridge.process_block(x[i:i + 128]) for i in range(0, len(x), 128)])
-    if bridge.state != 'ACTIVE':
-        raise RuntimeError(f'reference bridge failed: {bridge.failure}')
-    events = [(e['trigger_sample'], e['W'], bool(e['bypassed']), e['R_db'], e['S_dbfs'])
-              for e in bridge.core.events]
-    return y, events, dict(bridge.core.counters)
+    stream = create_f01_stream(FS)
+    core = stream._core._core  # SpectralCap (f01)
+    core.episodes = _KeptRows()
+    y = np.concatenate([stream.process_block(x[i:i + 128]) for i in range(0, len(x), 128)])
+    if stream.state != 'ACTIVE':
+        raise RuntimeError(f'reference stream failed: {stream.failure}')
+    episodes = [(e['start'], e['end'], e['detector_feature']) for e in core.episodes.kept + list(core.episodes)]
+    return y, episodes, {k: int(core.counters[k]) for k in COUNTERS}
 
 
 def run_cpp(binary, x):
@@ -96,13 +113,13 @@ def run_cpp(binary, x):
         x.tofile(src)
         proc = subprocess.run([str(binary), str(src), str(dst)], capture_output=True, text=True, check=True)
         y = np.fromfile(dst, dtype=np.float32)
-    events = []
+    episodes = []
     for line in proc.stdout.split('\n'):
         if line:
-            t, w, r, s, bypassed = line.split()
-            events.append((int(t), int(w), bypassed == '1', float(r), float(s)))
+            start, end, feature = line.split()
+            episodes.append((int(start), int(end), float(feature)))
     counters = {k: int(v) for k, v in (kv.split('=') for kv in proc.stderr.split())}
-    return y, events, counters
+    return y, episodes, counters
 
 
 def compare(name, x, binary):
@@ -111,27 +128,23 @@ def compare(name, x, binary):
     assert len(yp) == len(yc) == len(x)
     diff = np.abs(yp.astype(np.float64) - yc.astype(np.float64))
     i = int(np.argmax(diff))
-    discrete_p = [(t, w, b) for t, w, b, _, _ in ep]
-    discrete_c = [(t, w, b) for t, w, b, _, _ in ec]
-    same_events = discrete_p == discrete_c
-    r_err = max((abs(a[3] - b[3]) for a, b in zip(ep, ec)), default=0.0) if same_events else None
-    s_err = max((abs(a[4] - b[4]) for a, b in zip(ep, ec)), default=0.0) if same_events else None
+    same_events = [e[:2] for e in ep] == [e[:2] for e in ec]
+    f_err = max((abs(a[2] - b[2]) for a, b in zip(ep, ec)), default=0.0) if same_events else None
     return {
         'signal': name, 'frames': len(x),
         'max_abs_error': float(diff[i]), 'max_error_sample_48k': i,
-        'max_error_core_tick': i // 3,
         'nonidentical_samples': int(np.count_nonzero(diff)),
         'peak_abs_output': float(np.max(np.abs(yp))),
-        'events_python': len(ep), 'events_cpp': len(ec), 'events_identical': same_events,
-        'max_r_db_error': r_err, 'max_s_dbfs_error': s_err,
+        'episodes_python': len(ep), 'episodes_cpp': len(ec), 'episodes_identical': same_events,
+        'max_detector_feature_error': f_err,
         'counters_identical': cp == cc, 'counters_python': cp, 'counters_cpp': cc,
     }
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--kcs', type=Path, default=HERE.parents[3] / 'KCS')
-    ap.add_argument('--binary', type=Path, default=HERE.parents[2] / 'build' / 'kcs_v23_equiv')
+    ap.add_argument('--kcs', type=Path, default=HERE.parents[4] / 'KCS')  # Quencher repo's sibling
+    ap.add_argument('--binary', type=Path, default=HERE.parents[2] / 'build' / 'kcs_f01_equiv')
     args = ap.parse_args()
     kcs = args.kcs if (args.kcs / '.git').exists() else None
     report = {
@@ -143,11 +156,11 @@ def main():
     }
     (HERE / 'equivalence_results.json').write_text(json.dumps(report, indent=2) + '\n')
     for r in report['results']:
-        print(f"{r["signal"]:24s} max|err|={r['max_abs_error']:.3e} @{r['max_error_sample_48k']:7d} "
-              f"nonidentical={r['nonidentical_samples']:6d}/{r['frames']} events {r['events_python']}/{r['events_cpp']} "
-              f"identical={r['events_identical']} counters={r['counters_identical']}")
-    ok = all(r['events_identical'] and r['counters_identical'] for r in report['results'])
-    print('PASS' if ok else 'FAIL: discrete divergence (events/counters)')
+        print(f"{r['signal']:24s} max|err|={r['max_abs_error']:.3e} @{r['max_error_sample_48k']:7d} "
+              f"nonidentical={r['nonidentical_samples']:6d}/{r['frames']} episodes {r['episodes_python']}/"
+              f"{r['episodes_cpp']} identical={r['episodes_identical']} counters={r['counters_identical']}")
+    ok = all(r['episodes_identical'] and r['counters_identical'] for r in report['results'])
+    print('PASS' if ok else 'FAIL: discrete divergence (episodes/counters)')
     return 0 if ok else 1
 
 
