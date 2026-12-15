@@ -70,20 +70,20 @@ def _bridge(bridge, *args, timeout=600):
 DEVICE_RE = re.compile(r"^(\d+): (.*) \[(.*)\] input=(\d+) output=(\d+) default_rate=(\S+)(.*)$")
 
 # Only the devices are user choices. Everything else is fixed to the tested setup
-# (see FIXED_ARGS): 32 frames/callback, 1 ms device buffer request (engine default),
-# run until stopped, level lines for the console waveform.
+# (see FIXED_ARGS and each system's `frames`): frames/callback, 1 ms device buffer
+# request (engine default), run until stopped, level lines for the console waveform.
 COMMON_PARAMS = (
     Param("input", "輸入裝置", "device_in", 0, 255, help="PortAudio device index"),
     Param("output", "輸出裝置", "device_out", 0, 255, help="PortAudio device index"),
 )
-FRAMES = 32
-FIXED_ARGS = ("--seconds", "0", "--frames", str(FRAMES), "--levels")
+FIXED_ARGS = ("--seconds", "0", "--levels")
 
 
 class _RtAudio(System):
     live_binary = ""      # build/<name>
     release_glob = ""     # release folders under rt-audio, e.g. release/ahs/ahs-*
     release_prefix = ""   # folder-name prefix stripped to get the name the CLIs accept
+    frames = 32           # frames per callback, live and offline
 
     @property
     def live_path(self):
@@ -112,7 +112,8 @@ class _RtAudio(System):
     def live_command(self, release, values):
         with _build_lock:  # rebuild a stale live binary before spawning it
             _make(str(self.live_path.relative_to(ROOT)))
-        argv = [str(self.live_path), "--stats-interval-ms", "250", "--processor", release, *FIXED_ARGS]
+        argv = [str(self.live_path), "--stats-interval-ms", "250", "--processor", release, *FIXED_ARGS,
+                "--frames", str(self.frames)]
         for key, v in values.items():
             argv += [f"--{key}", str(v)]
         return argv
@@ -176,7 +177,9 @@ class P3(_RtAudio):
     live_binary = "project3_live"
     release_glob = "release/kcs/kcs-*"
     release_prefix = ""
-    HOP = FRAMES  # offline hop = live callback/hop, so offline A/B matches a live run
+    # Hop = callback = 16: H4 cable loopback 11.96 ms + f01 software delay 17.67 ms
+    # = 29.63 ms <= 30 ms (hop 32: 30.31 ms). Offline uses the same hop as live.
+    frames = 16
 
     def sources(self):
         if not P3_SOURCES.is_dir():
@@ -192,7 +195,7 @@ class P3(_RtAudio):
         tracks = [Track("input", "輸入（含按鍵噪音）", mix)]
         for name in releases:
             prefix = workdir / f"p3_{name}"
-            s = _bridge(bridge, name, in_f, prefix, self.HOP)
+            s = _bridge(bridge, name, in_f, prefix, self.frames)
             y = np.fromfile(f"{prefix}_out.f32", dtype=np.float32)[s["delay_frames"]:][: len(mix)]
             tracks.append(Track(name, name, y, {"triggers": s["triggers"],
                                                 "fallback_blocks": s["stats"]["fallback_blocks"],
@@ -200,7 +203,7 @@ class P3(_RtAudio):
         clean = folder / "03_clean_reference_48k.wav"
         if clean.exists():
             tracks.append(Track("clean", "乾淨參考（無按鍵）", read_wav48(clean)))
-        return OfflineResult(tracks, note=f"hop {self.HOP} frames（同即時預設）；輸出已依固定延遲對齊輸入")
+        return OfflineResult(tracks, note=f"hop {self.frames} frames（同即時預設）；輸出已依固定延遲對齊輸入")
 
     def live_params(self, release):
         return list(COMMON_PARAMS)
@@ -208,7 +211,7 @@ class P3(_RtAudio):
     def live_command(self, release, values):
         argv = super().live_command(release, values)
         if release != "passthrough":
-            argv += ["--block-frames", str(FRAMES)]  # KCS hop = callback, as offline
+            argv += ["--block-frames", str(self.frames)]  # KCS hop = callback, as offline
         return argv
 
     def metrics(self):

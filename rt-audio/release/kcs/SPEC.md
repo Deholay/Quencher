@@ -19,18 +19,18 @@ Sources are marked in three classes: **Contract** = KCS `item3/test_plan_v3_2026
 | Measurement chain | Wired audio interface, physical line out → line in loopback; device-reported latency does not count as a measurement | Contract / AGENTS.md | — |
 | Compute budget per 128 samples | 128/48000 s = 2.667 ms | KCS `bridge48k_timing_prediction_v1.md` | Must be measured separately |
 
-Latency budget (this release, 48 kHz frames). Default hop = callback = **32** (since 2026-11-12; previously 128):
+Latency budget (this release, 48 kHz frames). Default hop = callback = **16** (since 2026-12-15; 32 from 2026-11-12, 128 before):
 
-| Stage | hop 32 | hop 64 | hop 128 | Nature |
-|---|---:|---:|---:|---|
-| Down-sampling FIR group delay | 30 | 30 | 30 | Algorithm (KCS bridge), fixed |
-| f01 core `latency_samples` 256 @16 kHz | 768 | 768 | 768 | Algorithm (KCS f01), fixed |
-| Up-sampling FIR group delay | 30 | 30 | 30 | Algorithm (KCS bridge), fixed |
-| **Algorithm latency `lookahead_frames`** | **828** | **828** | **828** | Declared to Project 3 |
-| hop + worker reserve | 36 | 68 | 196 | Architecture |
-| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **864 (18.00 ms)** | **896 (18.67 ms)** | **1024 (21.33 ms)** | Software delay (fixed) |
-| Device input + output buffer floor 2×callback | 1.33 ms | 2.67 ms | 5.33 ms | Estimated, not measured |
-| ADC/DAC, driver, safety offset | ? | ? | ? | **Not measured** |
+| Stage | hop 16 | hop 32 | hop 64 | hop 128 | Nature |
+|---|---:|---:|---:|---:|---|
+| Down-sampling FIR group delay | 30 | 30 | 30 | 30 | Algorithm (KCS bridge), fixed |
+| f01 core `latency_samples` 256 @16 kHz | 768 | 768 | 768 | 768 | Algorithm (KCS f01), fixed |
+| Up-sampling FIR group delay | 30 | 30 | 30 | 30 | Algorithm (KCS bridge), fixed |
+| **Algorithm latency `lookahead_frames`** | **828** | **828** | **828** | **828** | Declared to Project 3 |
+| hop + worker reserve | 20 | 36 | 68 | 196 | Architecture |
+| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **848 (17.67 ms)** | **864 (18.00 ms)** | **896 (18.67 ms)** | **1024 (21.33 ms)** | Software delay (fixed) |
+| ZOOM H4essential round trip, cable loopback (buffers, driver, converters) | 11.96 ms | 12.31 ms | — | — | Measured 2026-12-15 (`loopback_latency`, PHONE/LINE OUT into MIC/LINE IN, 10/10 valid) |
+| **End to end on the H4** | **29.63 ms** | 30.31 ms | — | — | Contract ≤30 ms; live fallback at hop 16 not yet measured |
 
 `minimum_delay_frames(hop, cb)`: with B = ⌈(hop+828)/hop⌉·hop (the worker receives input in whole hops), B when the callback divides the hop, otherwise the conservative bound B+cb−1 (fixed 2026-12-15: previously ⌈(hop+algorithm)/cb⌉·cb, which gave the same numbers for v23 but is too small for f01 at hop 128 with callback 32/64). After the hop block holding the last input needed by source block `[s, s+hop)` is captured, the worker has about one callback period (hop 32: 0.667 ms) to finish; if it is late, the engine plays the aligned dry signal (Project 3 contract).
 
@@ -50,7 +50,7 @@ MacBook Air (Apple M5): built-in microphone/speakers 48 kHz, AirPods Pro (Blueto
 #include <rt_audio/kcs.hpp>   // CMake target: rt_audio::kcs
 
 namespace p3 = rt_audio::project3;
-auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 828, delay 864
+auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 828, delay 848
 auto processor = rt_audio::kcs::make_processor("latest");   // p3::AudioProcessor
 auto engine = std::make_unique<p3::Engine>(config);
 p3::ProcessingWorker worker(*engine, *processor);

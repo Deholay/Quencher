@@ -19,18 +19,18 @@
 | 量測鏈 | 有線音訊介面、實體 line out → line in loopback；裝置回報延遲不算量測 | 合約／AGENTS.md | — |
 | 每 128 點運算預算 | 128/48000 s = 2.667 ms | KCS `bridge48k_timing_prediction_v1.md` | 須單獨執行量測 |
 
-延遲預算（本 release，48 kHz frames）。預設 hop＝callback＝**32**（2026-11-12 起；之前為 128）：
+延遲預算（本 release，48 kHz frames）。預設 hop＝callback＝**16**（2026-12-15 起；2026-11-12 起為 32，之前為 128）：
 
-| 段 | hop 32 | hop 64 | hop 128 | 性質 |
-|---|---:|---:|---:|---|
-| 下採 FIR 群延遲 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
-| f01 核心 `latency_samples` 256 @16 kHz | 768 | 768 | 768 | 演算法（KCS f01），固定 |
-| 上採 FIR 群延遲 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
-| **演算法延遲 `lookahead_frames`** | **828** | **828** | **828** | 宣告給 Project 3 |
-| hop＋worker 預留 | 36 | 68 | 196 | 架構 |
-| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **864（18.00 ms）** | **896（18.67 ms）** | **1024（21.33 ms）** | software delay（固定） |
-| 裝置輸入＋輸出緩衝下限 2×callback | 1.33 ms | 2.67 ms | 5.33 ms | 推算，未量測 |
-| ADC／DAC、驅動、safety offset | ? | ? | ? | **未量測** |
+| 段 | hop 16 | hop 32 | hop 64 | hop 128 | 性質 |
+|---|---:|---:|---:|---:|---|
+| 下採 FIR 群延遲 | 30 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
+| f01 核心 `latency_samples` 256 @16 kHz | 768 | 768 | 768 | 768 | 演算法（KCS f01），固定 |
+| 上採 FIR 群延遲 | 30 | 30 | 30 | 30 | 演算法（KCS 橋接），固定 |
+| **演算法延遲 `lookahead_frames`** | **828** | **828** | **828** | **828** | 宣告給 Project 3 |
+| hop＋worker 預留 | 20 | 36 | 68 | 196 | 架構 |
+| **`delay_frames` = `minimum_delay_frames(hop, hop)`** | **848（17.67 ms）** | **864（18.00 ms）** | **896（18.67 ms）** | **1024（21.33 ms）** | software delay（固定） |
+| ZOOM H4essential 往返，導線 loopback（緩衝、驅動、轉換器） | 11.96 ms | 12.31 ms | — | — | 2026-12-15 實測（`loopback_latency`，PHONE/LINE OUT 接 MIC/LINE IN，10/10 有效） |
+| **H4 端到端** | **29.63 ms** | 30.31 ms | — | — | 合約 ≤30 ms；hop 16 即時 fallback 尚未量測 |
 
 `minimum_delay_frames(hop, cb)`：令 B＝⌈(hop+828)/hop⌉·hop（worker 以整個 hop 收輸入）；callback 整除 hop 時為 B，否則保守上界 B+cb−1（2026-12-15 修正：之前為 ⌈(hop+演算法)/cb⌉·cb，v23 的數字剛好相同，f01 在 hop 128、callback 32／64 時會不足）。source block `[s, s+hop)` 的最後一個所需輸入所在的 hop block 被擷取後，worker 約有一個 callback 週期（hop 32：0.667 ms）完成；來不及時 engine 播放對齊原音（Project 3 契約）。
 
@@ -50,7 +50,7 @@ MacBook Air（Apple M5）：內建麥克風／喇叭 48 kHz、AirPods Pro（Blue
 #include <rt_audio/kcs.hpp>   // CMake target：rt_audio::kcs
 
 namespace p3 = rt_audio::project3;
-auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 828, delay 864
+auto config = rt_audio::kcs::recommended_config();          // 48k, mono, hop=callback 32, lookahead 828, delay 848
 auto processor = rt_audio::kcs::make_processor("latest");   // p3::AudioProcessor
 auto engine = std::make_unique<p3::Engine>(config);
 p3::ProcessingWorker worker(*engine, *processor);

@@ -73,8 +73,12 @@ int run(char** a) {
     const std::string prefix = a[3];
     const auto frames = static_cast<std::uint32_t>(std::stoul(a[4]));
     if (frames < 1 || frames > 128) throw std::invalid_argument("hop must be 1..128");
-    // Same config for passthrough -> same alignment.
-    const auto config = rt_audio::kcs::recommended_config(name.rfind("kcs-", 0) == 0 ? name.substr(4) : "latest", frames);
+    // Passthrough has no algorithm delay: lookahead 0, delay = one hop. With the KCS
+    // delay it would hold delay/hop blocks in the output queue (848/16 = 53 > the
+    // 32-block queue) and report dropped blocks as fallback. Each track is trimmed by
+    // its own delay_frames, so A/B alignment does not depend on sharing one config.
+    auto config = rt_audio::kcs::recommended_config(name.rfind("kcs-", 0) == 0 ? name.substr(4) : "latest", frames);
+    if (name == "passthrough") config.lookahead_frames = 0, config.delay_frames = frames;
     auto engine = std::make_unique<p3::Engine>(config);
     auto processor = make(name);
     const std::size_t total = (x.size() + config.delay_frames + frames - 1) / frames * frames;

@@ -13,9 +13,10 @@ namespace rt_audio::kcs {
 inline constexpr double required_sample_rate = 48000.0;
 inline constexpr std::uint32_t required_channels = 1;
 inline constexpr std::uint32_t max_device_frames = 128; // frames_per_buffer and block_frames
-// Default hop = callback: lowest software delay (f01: 864 frames, 18.00 ms) and smaller
-// device buffers than 128 (v23 paced runs: fallback rate similar across hops).
-inline constexpr std::uint32_t recommended_block_frames = 32;
+// Default hop = callback = 16: software delay 848 frames (17.67 ms), so the H4 end to
+// end is 29.63 ms <= 30 ms (hop 32: 30.31 ms; SPEC §0). v23 paced runs: fallback rate
+// similar across hops 32..128; not yet measured at 16.
+inline constexpr std::uint32_t recommended_block_frames = 16;
 
 // One ported KCS snapshot under release/kcs/kcs-<name>/.
 struct Release {
@@ -44,7 +45,7 @@ struct Release {
 
 // 48 kHz, mono, callback = hop = block_frames (1..128), lookahead = algorithm
 // delay, delay = minimum_delay_frames(block_frames, block_frames).
-// f01: 128 -> 1024 (21.33 ms), 64 -> 896 (18.67 ms), 32 -> 864 (18.00 ms).
+// f01: 128 -> 1024 (21.33 ms), 64 -> 896 (18.67 ms), 32 -> 864 (18.00 ms), 16 -> 848 (17.67 ms).
 [[nodiscard]] project3::StreamConfig recommended_config(std::string_view name = "latest",
                                                         std::uint32_t block_frames = recommended_block_frames);
 
